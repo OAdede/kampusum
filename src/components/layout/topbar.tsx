@@ -1,0 +1,122 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Bell, CheckCheck, Menu, Sparkles } from "lucide-react";
+import { BrandMark } from "@/components/brand-mark";
+import { CommandSearch } from "@/components/layout/command-search";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import type { Viewer } from "@/lib/mock-data";
+
+interface TopbarProps {
+  viewer: Viewer;
+  dateLabel: string;
+}
+
+export function Topbar({ viewer, dateLabel }: TopbarProps) {
+  const router = useRouter();
+
+  return (
+    <header className="sticky top-0 z-40 flex h-[72px] items-center border-b border-[#dfe5ef]/90 bg-[#f5f7fb]/90 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+      <div className="flex w-full items-center gap-3">
+        <div className="md:hidden">
+          <BrandMark compact />
+        </div>
+
+        <div className="hidden min-w-0 sm:block md:flex-1">
+          <p className="truncate text-[13px] font-semibold text-[#63708a]">{dateLabel}</p>
+          <p className="truncate font-heading text-[16px] font-bold tracking-[-0.02em] text-[#13213c]">
+            Merhaba, {viewer.name.split(" ")[0]}
+          </p>
+        </div>
+
+        <div className="ml-auto flex items-center gap-2 sm:ml-0">
+          <CommandSearch />
+
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button variant="outline" size="icon" className="relative size-10 rounded-xl border-[#dfe5ef] bg-white shadow-none" />
+              }
+            >
+              <Bell className="size-4" />
+              <span className="absolute right-2 top-2 size-1.5 rounded-full bg-[#f26b5b] ring-2 ring-white" />
+              <span className="sr-only">Bildirimleri aç</span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-80 rounded-2xl p-2">
+              <DropdownMenuGroup>
+                <DropdownMenuLabel className="flex items-center justify-between px-2 py-2">
+                  <span>Bildirimler</span>
+                  <span className="font-mono text-[10px] font-normal text-muted-foreground">2 YENİ</span>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => router.push("/etkinlikler")} className="cursor-pointer items-start gap-3 rounded-xl py-3">
+                  <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-[#e8efff] text-[#2457d6]">
+                    <Sparkles className="size-4" />
+                  </span>
+                  <span>
+                    <strong className="block text-xs">Staj buluşması yarın</strong>
+                    <span className="text-[11px] text-muted-foreground">CV kontrol masası 14.30’da açılıyor.</span>
+                  </span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => router.push("/kaynaklar")} className="cursor-pointer items-start gap-3 rounded-xl py-3">
+                  <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-[#e5f6ee] text-[#2d8a62]">
+                    <CheckCheck className="size-4" />
+                  </span>
+                  <span>
+                    <strong className="block text-xs">Kaynağın kaydedildi</strong>
+                    <span className="text-[11px] text-muted-foreground">BIL-312 notu 18 kez indirildi.</span>
+                  </span>
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <Sheet>
+            <SheetTrigger
+              render={
+                <Button variant="outline" size="icon" className="size-10 rounded-xl border-[#dfe5ef] bg-white shadow-none md:hidden" />
+              }
+            >
+              <Menu className="size-4" />
+              <span className="sr-only">Hızlı menüyü aç</span>
+            </SheetTrigger>
+            <SheetContent side="right" className="w-[300px] p-6">
+              <SheetHeader className="text-left">
+                <SheetTitle>Bugünün özeti</SheetTitle>
+                <SheetDescription>{viewer.department} · {viewer.year}</SheetDescription>
+              </SheetHeader>
+              <div className="mt-6 rounded-2xl bg-[#13213c] p-4 text-white">
+                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/45">Sıradaki durak</p>
+                <p className="mt-2 font-heading text-lg font-bold">Yapay Zekâ</p>
+                <p className="mt-1 text-sm text-white/60">09.30 · E9 / 204</p>
+              </div>
+              <nav className="mt-4 grid gap-2" aria-label="Hızlı bağlantılar">
+                <Link href="/etkinlikler" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Etkinlikleri keşfet</Link>
+                <Link href="/kaynaklar" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Ders kaynaklarını aç</Link>
+                <Link href="/profil" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Profilime git</Link>
+              </nav>
+            </SheetContent>
+          </Sheet>
+        </div>
+      </div>
+    </header>
+  );
+}

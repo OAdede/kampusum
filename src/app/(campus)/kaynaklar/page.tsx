@@ -1,0 +1,24 @@
+import type { Metadata } from "next";
+import { PageHeader } from "@/components/page-header";
+import { ResourceLibrary } from "@/components/resources/resource-library";
+import { getResourcesPageData } from "@/lib/campus-data";
+import { getCurrentViewer } from "@/lib/viewer";
+
+export const metadata: Metadata = { title: "Kaynaklar" };
+
+export default async function ResourcesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ yeni?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const [viewer, data] = await Promise.all([getCurrentViewer(), getResourcesPageData()]);
+  if (!viewer) return null;
+
+  return (
+    <>
+      <PageHeader eyebrow="Ortak kütüphane" title="Bilgi paylaştıkça büyür" description="Ders notlarını, sunumları, çıkmış soruları ve yararlı bağlantıları bölüm arkadaşlarınla paylaş." />
+      <ResourceLibrary initialOpen={params.yeni === "1"} initialResources={data.resources} initialSavedIds={data.savedIds} viewerName={viewer.name} />
+    </>
+  );
+}

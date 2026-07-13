@@ -1,0 +1,53 @@
+import { noStoreJson, rateLimitedJson } from "@/lib/api";
+import { updateDemoState } from "@/lib/demo-store";
+import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { entityIdSchema } from "@/lib/validators";
+import { requireApiViewer } from "@/lib/viewer";
+
+async function changeBookmark(postIdValue: string, saved: boolean) {
+  const viewer = await requireApiViewer();
+  if (!viewer) return noStoreJson({ error: "Oturum gerekli." }, { status: 401 });
+  const postId = entityIdSchema.safeParse(postIdValue);
+  if (!postId.success) return noStoreJson({ error: postId.error.issues[0]?.message }, { status: 400 });
+  const rateLimit = checkRateLimit(`${viewer.id}:posts:bookmark`, 60, 60_000);
+  if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
+
+  try {
+    if (hasDatabaseConfig() && viewer.id !== "demo-student") {
+      const post = await getPrisma().post.findUnique({ where: { id: postId.data }, select: { id: true } });
+      if (!post) return noStoreJson({ error: "Gönderi bulunamadı." }, { status: 404 });
+      if (saved) {
+        await getPrisma().postBookmark.upsert({
+          where: { userId_postId: { userId: viewer.id, postId: postId.data } },
+          create: { userId: viewer.id, postId: postId.data },
+          update: {},
+        });
+      } else {
+        await getPrisma().postBookmark.deleteMany({ where: { userId: viewer.id, postId: postId.data } });
+      }
+    } else {
+      const found = await updateDemoState((state) => {
+        if (!state.posts.some((item) => item.id === postId.data)) return false;
+        const ids = new Set(state.savedPostIds);
+        if (saved) ids.add(postId.data);
+        else ids.delete(postId.data);
+        state.savedPostIds = [...ids];
+        return true;
+      });
+      if (!found) return noStoreJson({ error: "Gönderi bulunamadı." }, { status: 404 });
+    }
+    return noStoreJson({ success: true, saved });
+  } catch (error) {
+    console.error("Post bookmark mutation failed", error);
+    return noStoreJson({ error: "Kaydetme durumu güncellenemedi." }, { status: 500 });
+  }
+}
+
+export async function PUT(_request: Request, { params }: { params: Promise<{ postId: string }> }) {
+  return changeBookmark((await params).postId, true);
+}
+
+export async function DELETE(_request: Request, { params }: { params: Promise<{ postId: string }> }) {
+  return changeBookmark((await params).postId, false);
+}

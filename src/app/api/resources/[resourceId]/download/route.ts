@@ -1,0 +1,40 @@
+import { noStoreJson, rateLimitedJson } from "@/lib/api";
+import { updateDemoState } from "@/lib/demo-store";
+import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { entityIdSchema } from "@/lib/validators";
+import { requireApiViewer } from "@/lib/viewer";
+
+export async function POST(
+  _request: Request,
+  { params }: { params: Promise<{ resourceId: string }> },
+) {
+  const viewer = await requireApiViewer();
+  if (!viewer) return noStoreJson({ error: "Oturum gerekli." }, { status: 401 });
+  const resourceId = entityIdSchema.safeParse((await params).resourceId);
+  if (!resourceId.success) return noStoreJson({ error: resourceId.error.issues[0]?.message }, { status: 400 });
+  const rateLimit = checkRateLimit(`${viewer.id}:resources:download`, 90, 60_000);
+  if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
+
+  try {
+    if (hasDatabaseConfig() && viewer.id !== "demo-student") {
+      const resource = await getPrisma().resource.update({
+        where: { id: resourceId.data },
+        data: { downloadCount: { increment: 1 } },
+        select: { fileUrl: true, url: true },
+      });
+      return noStoreJson({ success: true, data: { url: resource.fileUrl || resource.url } });
+    }
+
+    const url = await updateDemoState((state) => {
+      const resource = state.resources.find((item) => item.id === resourceId.data);
+      if (!resource) return undefined;
+      resource.downloads += 1;
+      return resource.url;
+    });
+    return noStoreJson({ success: true, demo: true, data: { url: url || null } });
+  } catch (error) {
+    console.error("Resource download registration failed", error);
+    return noStoreJson({ error: "Kaynak açılamadı." }, { status: 500 });
+  }
+}

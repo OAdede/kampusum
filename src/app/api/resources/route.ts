@@ -1,0 +1,79 @@
+import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { updateDemoState } from "@/lib/demo-store";
+import { hasDatabaseConfig, getPrisma } from "@/lib/prisma";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { resourceInputSchema } from "@/lib/validators";
+import { requireApiViewer } from "@/lib/viewer";
+
+export async function POST(request: Request) {
+  const viewer = await requireApiViewer();
+  if (!viewer) {
+    return noStoreJson({ error: "Oturum gerekli." }, { status: 401 });
+  }
+
+  const rateLimit = checkRateLimit(`${viewer.id}:resources:create`, 12, 60_000);
+  if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
+
+  const result = await parseJsonBody(request, resourceInputSchema);
+  if (!result.success) return result.response;
+
+  if (hasDatabaseConfig() && viewer.id !== "demo-student") {
+    try {
+      const resource = await getPrisma().resource.create({
+        data: { ownerId: viewer.id, ...result.data },
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          courseCode: true,
+          category: true,
+          fileName: true,
+          fileSize: true,
+          url: true,
+          fileUrl: true,
+          createdAt: true,
+        },
+      });
+
+      return noStoreJson({ success: true, data: resource }, { status: 201 });
+    } catch (error) {
+      console.error("Resource creation failed", error);
+      return noStoreJson(
+        { error: "Kaynak kaydedilemedi. Lütfen yeniden deneyin." },
+        { status: 500 },
+      );
+    }
+  }
+
+  const id = `demo-${crypto.randomUUID()}`;
+  const categoryLabels = {
+    NOTE: "Ders notu",
+    SLIDE: "Sunum",
+    EXAM: "Çıkmış soru",
+    LINK: "Bağlantı",
+    BOOK: "Bağlantı",
+    OTHER: "Bağlantı",
+  } as const;
+  await updateDemoState((state) => {
+    state.resources.unshift({
+      id,
+      title: result.data.title,
+      description: result.data.description,
+      courseCode: result.data.courseCode,
+      category: categoryLabels[result.data.category],
+      author: viewer.name,
+      time: "Şimdi",
+      fileType: result.data.fileName
+        ? `${result.data.fileName.split(".").pop()?.toLocaleUpperCase("tr-TR") || "DOSYA"}`
+        : "Bağlantı",
+      downloads: 0,
+      tags: result.data.tags,
+      url: result.data.fileUrl || result.data.url || undefined,
+    });
+  });
+
+  return noStoreJson(
+    { success: true, demo: true, data: { id, ...result.data, createdAt: new Date().toISOString() } },
+    { status: 201 },
+  );
+}

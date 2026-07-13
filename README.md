@@ -1,36 +1,127 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Kampüsüm
 
-## Getting Started
+Kampüsüm; öğrencilerin ders programını, kampüs duyurularını, etkinlikleri,
+toplulukları ve ortak ders kaynaklarını tek bir uygulamada buluşturan responsive
+bir kampüs uygulamasıdır.
 
-First, run the development server:
+![Kampüsüm masaüstü görünümü](artifacts/dashboard-desktop-fixed.png)
 
-```bash
+## Neler var?
+
+- LinkedIn OpenID Connect ile Auth.js oturumu
+- Neon PostgreSQL ve Prisma 7 veri modeli
+- Cloudflare R2 dosya yükleme altyapısı
+- Günlük ders rotası ve haftalık program
+- Kampüs akışı, beğenme ve kaydetme etkileşimleri
+- Etkinlik filtreleme ve programa ekleme
+- Öğrenci topluluklarına katılma
+- Ders kaynağı arama, filtreleme, kaydetme ve paylaşma
+- Telefon, tablet ve masaüstüne uyumlu arayüz
+- Servis anahtarları olmadan çalışan güvenli yerel demo modu
+
+## Teknoloji
+
+Next.js 16 App Router, React 19, TypeScript, Tailwind CSS 4, shadcn/ui,
+Auth.js v5, Prisma 7, Neon PostgreSQL, Cloudflare R2, Zod ve Vitest.
+
+## Hızlı başlangıç
+
+Node.js 20.9 veya daha güncel bir sürüm kullanın.
+
+```powershell
+npm install
+Copy-Item .env.example .env
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Ardından `http://localhost:3000` adresini açın. `.env.example` içindeki
+`ALLOW_DEMO_MODE="true"` sayesinde harici hesap kurmadan tüm ekranlar ve temel
+etkileşimler denenebilir. Demo modu production ortamında otomatik olarak devre
+dışı kalır.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Gerçek servisleri bağlama
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 1. LinkedIn girişi
 
-## Learn More
+LinkedIn Developer Portal'da bir uygulama oluşturun ve **Sign In with LinkedIn
+using OpenID Connect** ürününü etkinleştirin. Yetkili yönlendirme adresleri:
 
-To learn more about Next.js, take a look at the following resources:
+- Yerel: `http://localhost:3000/api/auth/callback/linkedin`
+- Canlı: `https://alan-adiniz.com/api/auth/callback/linkedin`
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Client ID ve Client Secret değerlerini `.env` dosyasındaki
+`AUTH_LINKEDIN_ID` ve `AUTH_LINKEDIN_SECRET` alanlarına ekleyin. Güçlü bir
+`AUTH_SECRET` üretmek için:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```powershell
+npx auth secret
+```
 
-## Deploy on Vercel
+### 2. Neon ve Prisma
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Neon'da bir PostgreSQL projesi oluşturun. Pooled connection string değerini
+`DATABASE_URL` alanına yazın ve şemayı uygulayın:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```powershell
+npm run db:generate
+npm run db:migrate:deploy
+npm run db:seed
+```
+
+`db:seed`, boş veritabanına örnek etkinlikleri, toplulukları, duyuruyu ve kariyer
+kaynağını ekler. Gerçek kurum verileri hazırsa bu adım atlanabilir.
+
+Geliştirme sırasında yeni migration oluşturmak için `npm run db:migrate`
+kullanılabilir.
+
+### 3. Cloudflare R2
+
+Bir R2 bucket ve S3 API token oluşturup aşağıdaki alanları doldurun:
+
+- `R2_ACCOUNT_ID`
+- `R2_ACCESS_KEY_ID`
+- `R2_SECRET_ACCESS_KEY`
+- `R2_BUCKET_NAME`
+- `R2_PUBLIC_URL` (public/custom domain)
+
+Dosya API'si boyut, dosya adı, uzantı, MIME türü ve gerçek dosya imzasını
+doğrular; izin verilen dosyalar en fazla 10 MB olabilir. Production ortamında
+yükleme ve bütün veri değişiklikleri oturum gerektirir.
+
+Uygulama ayrıca güvenlik başlıkları, istek hız sınırı, sıkı Zod şemaları,
+kullanıcıya en yakın yetkilendirme kontrolleri ve güvenli hata ekranları içerir.
+
+## Komutlar
+
+```powershell
+npm run dev                 # geliştirme sunucusu
+npm run dev:fresh           # önbelleği temizleyip geliştirme sunucusunu aç
+npm run clean               # Next.js derleme önbelleğini temizle
+npm run build               # production derlemesi
+npm run lint                # kod kalitesi
+npm run typecheck           # TypeScript kontrolü
+npm run test                # birim testleri
+npm run db:generate         # Prisma client üretimi
+npm run db:migrate          # geliştirme migration'ı
+npm run db:migrate:deploy   # mevcut migration'ları uygula
+npm run db:seed             # örnek başlangıç verilerini ekle
+npm run db:studio           # Prisma Studio
+```
+
+Proje klasörünün adı veya konumu değiştirilirse Turbopack eski mutlak yolu
+önbellekte tutabilir. Bu durumda bir kez `npm run dev:fresh` çalıştırmak yeterlidir.
+
+## Proje yapısı
+
+```text
+src/app/                    sayfalar ve API route'ları
+src/components/             arayüz bileşenleri
+src/hooks/                  kalıcı istemci etkileşimleri
+src/lib/                    Prisma, R2, doğrulama ve örnek veriler
+prisma/                     veri şeması ve migration
+context/                    ürün kapsamı ve çalışma kararları
+artifacts/                  doğrulanmış ekran görüntüleri
+```
+
+Ürün kapsamı `context/features/mvp-spec.md`, mimari özeti
+`context/project-overview.md` dosyasında tutulur.

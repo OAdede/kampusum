@@ -1,0 +1,52 @@
+"use client";
+
+import { useCallback, useState } from "react";
+
+interface UploadedFile {
+  fileUrl: string;
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+}
+
+interface UploadResponse {
+  success?: boolean;
+  demo?: boolean;
+  data?: UploadedFile;
+  error?: string;
+}
+
+export function useResourceUpload() {
+  const [isUploading, setIsUploading] = useState(false);
+  const [progress, setProgress] = useState(0);
+
+  const upload = useCallback(async (file: File): Promise<UploadedFile> => {
+    setIsUploading(true);
+    setProgress(20);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      setProgress(45);
+
+      const response = await fetch("/api/uploads", {
+        method: "POST",
+        body: formData,
+      });
+      setProgress(85);
+
+      const payload = (await response.json()) as UploadResponse;
+      if (!response.ok || !payload.data) {
+        throw new Error(payload.error || "Dosya yüklenemedi.");
+      }
+
+      setProgress(100);
+      return payload.data;
+    } finally {
+      setIsUploading(false);
+      window.setTimeout(() => setProgress(0), 500);
+    }
+  }, []);
+
+  return { upload, isUploading, progress };
+}

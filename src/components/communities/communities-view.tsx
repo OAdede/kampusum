@@ -1,0 +1,76 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Check, LoaderCircle, Search, UsersRound } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { usePersistentSet } from "@/hooks/use-persistent-set";
+import type { Community } from "@/lib/mock-data";
+
+const accentClasses = {
+  blue: "bg-[#e8efff] text-[#2457d6]",
+  mint: "bg-[#e5f6ee] text-[#2d8a62]",
+  saffron: "bg-[#fff1c9] text-[#79590b]",
+  coral: "bg-[#ffe9e5] text-[#c34c40]",
+  violet: "bg-[#efecff] text-[#6555c7]",
+};
+
+interface CommunitiesViewProps {
+  communities: Community[];
+  initialJoinedIds: string[];
+}
+
+export function CommunitiesView({ communities, initialJoinedIds }: CommunitiesViewProps) {
+  const [query, setQuery] = useState("");
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const { items: joined, toggle } = usePersistentSet("kampusum-communities", initialJoinedIds);
+  const shown = useMemo(() => {
+    const normalized = query.toLocaleLowerCase("tr-TR");
+    return communities.filter((community) => `${community.name} ${community.category}`.toLocaleLowerCase("tr-TR").includes(normalized));
+  }, [communities, query]);
+
+  const changeMembership = async (id: string, name: string) => {
+    const isJoined = joined.has(id);
+    toggle(id);
+    setPendingId(id);
+    try {
+      const response = await fetch(`/api/communities/${encodeURIComponent(id)}/membership`, {
+        method: isJoined ? "DELETE" : "PUT",
+      });
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(payload.error || "Topluluk üyeliği güncellenemedi.");
+      toast.success(isJoined ? `${name} topluluğundan ayrıldın` : `${name} topluluğuna katıldın`);
+    } catch (error) {
+      toggle(id);
+      toast.error(error instanceof Error ? error.message : "Topluluk üyeliği güncellenemedi.");
+    } finally {
+      setPendingId(null);
+    }
+  };
+
+  return (
+    <div>
+      <div className="relative mb-5 max-w-md"><Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#8490a5]" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Topluluk veya alan ara" className="h-11 rounded-xl bg-white pl-10" /></div>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {shown.map((community) => {
+          const isJoined = joined.has(community.id);
+          return (
+            <article key={community.id} className="rounded-[24px] border border-[#dfe5ef] bg-white p-5 shadow-[0_12px_38px_rgba(38,55,88,.045)]">
+              <div className="flex items-start gap-4">
+                <div className={`grid size-14 shrink-0 place-items-center rounded-2xl font-heading text-sm font-extrabold ${accentClasses[community.accent]}`}>{community.initials}</div>
+                <div className="min-w-0 flex-1"><p className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#7b879c]">{community.category}</p><h2 className="mt-1 text-balance font-heading text-[16px] font-bold leading-5 tracking-[-0.025em] text-[#13213c]">{community.name}</h2></div>
+              </div>
+              <p className="mt-4 min-h-12 text-xs font-medium leading-5 text-[#63708a]">{community.description}</p>
+              <div className="mt-5 flex items-center justify-between border-t border-[#edf0f5] pt-4">
+                <span className="flex items-center gap-1.5 text-[10px] font-bold text-[#7b879c]"><UsersRound className="size-3.5" />{community.members.toLocaleString("tr-TR")} üye</span>
+                <Button variant={isJoined ? "secondary" : "outline"} size="sm" disabled={pendingId === community.id} onClick={() => void changeMembership(community.id, community.name)} className="h-8 rounded-lg px-3 text-[10px] font-extrabold">{pendingId === community.id ? <LoaderCircle className="size-3.5 animate-spin" /> : isJoined && <Check className="size-3.5" />}{isJoined ? "Katıldın" : "Katıl"}</Button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      {shown.length === 0 && <div className="rounded-[24px] border border-dashed border-[#cfd7e4] bg-white/60 px-6 py-16 text-center"><UsersRound className="mx-auto size-8 text-[#9aa5b7]" /><p className="mt-3 text-sm font-bold text-[#33405a]">Bu aramayla eşleşen topluluk yok.</p></div>}
+    </div>
+  );
+}
