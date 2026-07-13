@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   DeleteObjectCommand,
+  GetObjectCommand,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -80,6 +81,48 @@ export async function uploadToR2(
   );
 
   return { fileUrl: `${publicUrl}/${key}`, key };
+}
+
+export async function downloadFromR2(fileUrl: string): Promise<{
+  bytes: Uint8Array;
+  contentType?: string;
+}> {
+  if (!isR2Configured()) {
+    throw new Error("R2 storage is not configured.");
+  }
+
+  const publicUrl = new URL(process.env.R2_PUBLIC_URL!);
+  const sourceUrl = new URL(fileUrl);
+  if (sourceUrl.origin !== publicUrl.origin) {
+    throw new Error("Resource URL does not belong to the configured R2 bucket.");
+  }
+
+  const basePath = publicUrl.pathname.replace(/\/+$/, "");
+  if (basePath && !sourceUrl.pathname.startsWith(`${basePath}/`)) {
+    throw new Error("Resource URL is outside the configured R2 path.");
+  }
+
+  const key = decodeURIComponent(
+    sourceUrl.pathname.slice(basePath.length).replace(/^\/+/, ""),
+  );
+  if (!key || key.includes("\0")) {
+    throw new Error("Resource object key is invalid.");
+  }
+
+  const object = await getR2Client().send(
+    new GetObjectCommand({
+      Bucket: process.env.R2_BUCKET_NAME!,
+      Key: key,
+    }),
+  );
+  if (!object.Body) {
+    throw new Error("R2 resource has no body.");
+  }
+
+  return {
+    bytes: await object.Body.transformToByteArray(),
+    contentType: object.ContentType,
+  };
 }
 
 export async function deleteFromR2(key: string): Promise<void> {
