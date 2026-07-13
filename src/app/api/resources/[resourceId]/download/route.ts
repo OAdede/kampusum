@@ -1,9 +1,26 @@
 import { noStoreJson, rateLimitedJson } from "@/lib/api";
 import { updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
+import { downloadFromR2 } from "@/lib/r2";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { entityIdSchema } from "@/lib/validators";
 import { requireApiViewer } from "@/lib/viewer";
+
+function getDownloadName(fileName: string | null, title: string): string {
+  const value = (fileName || `${title}.bin`)
+    .replace(/[\r\n"\\]/g, "")
+    .trim()
+    .slice(0, 180);
+  return value || "kaynak.bin";
+}
+
+function getAsciiFileName(fileName: string): string {
+  return fileName
+    .normalize("NFKD")
+    .replace(/[^\x20-\x7E]/g, "")
+    .replace(/["\\]/g, "")
+    .slice(0, 180) || "kaynak.bin";
+}
 
 export async function POST(
   _request: Request,
@@ -18,10 +35,51 @@ export async function POST(
 
   try {
     if (hasDatabaseConfig() && viewer.id !== "demo-student") {
-      const resource = await getPrisma().resource.update({
+      const prisma = getPrisma();
+      const resource = await prisma.resource.findUnique({
+        where: { id: resourceId.data },
+        select: {
+          fileUrl: true,
+          url: true,
+          fileName: true,
+          mimeType: true,
+          title: true,
+        },
+      });
+
+      if (!resource) {
+        return noStoreJson({ error: "Kaynak bulunamadı." }, { status: 404 });
+      }
+
+      if (resource.fileUrl) {
+        const object = await downloadFromR2(resource.fileUrl);
+        await prisma.resource.update({
+          where: { id: resourceId.data },
+          data: { downloadCount: { increment: 1 } },
+        });
+
+        const fileName = getDownloadName(resource.fileName, resource.title);
+        const bytes = object.bytes.buffer.slice(
+          object.bytes.byteOffset,
+          object.bytes.byteOffset + object.bytes.byteLength,
+        ) as ArrayBuffer;
+
+        return new Response(bytes, {
+          status: 200,
+          headers: {
+            "Cache-Control": "private, no-store, max-age=0",
+            "Content-Disposition": `attachment; filename="${getAsciiFileName(fileName)}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+            "Content-Length": String(object.bytes.byteLength),
+            "Content-Type": object.contentType || resource.mimeType || "application/octet-stream",
+            "X-Content-Type-Options": "nosniff",
+            "X-File-Name": encodeURIComponent(fileName),
+          },
+        });
+      }
+
+      await prisma.resource.update({
         where: { id: resourceId.data },
         data: { downloadCount: { increment: 1 } },
-        select: { fileUrl: true, url: true },
       });
       return noStoreJson({ success: true, data: { url: resource.fileUrl || resource.url } });
     }

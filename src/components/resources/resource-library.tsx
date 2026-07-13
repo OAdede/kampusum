@@ -102,8 +102,41 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
     setPendingResourceId(resource.id);
     try {
       const response = await fetch(`/api/resources/${encodeURIComponent(resource.id)}/download`, { method: "POST" });
-      const payload = (await response.json()) as { error?: string; data?: { url?: string | null } };
-      if (!response.ok) throw new Error(payload.error || "Kaynak açılamadı.");
+      const contentType = response.headers.get("content-type") || "";
+      if (!response.ok) {
+        const payload = contentType.includes("application/json")
+          ? await response.json() as { error?: string }
+          : {};
+        throw new Error(payload.error || "Kaynak açılamadı.");
+      }
+
+      if (!contentType.includes("application/json")) {
+        const blobUrl = URL.createObjectURL(await response.blob());
+        const fallbackExtension = resource.fileType.split(/[ ·]/)[0]?.toLocaleLowerCase("tr-TR") || "bin";
+        let fileName = `${resource.courseCode}-${resource.title}.${fallbackExtension}`
+          .replace(/[^a-zA-Z0-9ğüşöçıİĞÜŞÖÇ._-]+/g, "-");
+        const encodedFileName = response.headers.get("x-file-name");
+        if (encodedFileName) {
+          try {
+            fileName = decodeURIComponent(encodedFileName);
+          } catch {
+            // Keep the safe fallback name when the header cannot be decoded.
+          }
+        }
+
+        const anchor = document.createElement("a");
+        anchor.href = blobUrl;
+        anchor.download = fileName;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1_000);
+        setResources((current) => current.map((item) => item.id === resource.id ? { ...item, downloads: item.downloads + 1 } : item));
+        toast.success("Kaynak indirildi");
+        return;
+      }
+
+      const payload = (await response.json()) as { data?: { url?: string | null } };
       const url = payload.data?.url || resource.url;
       if (url) {
         const anchor = document.createElement("a");
