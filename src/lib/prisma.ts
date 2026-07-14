@@ -2,6 +2,7 @@ import "server-only";
 
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { normalizePostgresConnectionString } from "@/lib/database-url";
 
 const globalForPrisma = globalThis as unknown as {
   campusPrisma?: PrismaClient;
@@ -21,7 +22,9 @@ export function getPrisma(): PrismaClient {
     throw new Error("DATABASE_URL is not configured.");
   }
 
-  const adapter = new PrismaPg({ connectionString });
+  const adapter = new PrismaPg({
+    connectionString: normalizePostgresConnectionString(connectionString),
+  });
   const client = new PrismaClient({ adapter });
 
   if (process.env.NODE_ENV !== "production") {

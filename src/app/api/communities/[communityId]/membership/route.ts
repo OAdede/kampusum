@@ -4,11 +4,11 @@ import { communities } from "@/lib/mock-data";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { entityIdSchema } from "@/lib/validators";
-import { requireApiViewer } from "@/lib/viewer";
+import { requireCampusViewer } from "@/lib/viewer";
 
 async function changeMembership(communityIdValue: string, joined: boolean) {
-  const viewer = await requireApiViewer();
-  if (!viewer) return noStoreJson({ error: "Oturum gerekli." }, { status: 401 });
+  const viewer = await requireCampusViewer();
+  if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
   const communityId = entityIdSchema.safeParse(communityIdValue);
   if (!communityId.success) return noStoreJson({ error: communityId.error.issues[0]?.message }, { status: 400 });
   const rateLimit = checkRateLimit(`${viewer.id}:communities:membership`, 30, 60_000);
@@ -16,7 +16,10 @@ async function changeMembership(communityIdValue: string, joined: boolean) {
 
   try {
     if (hasDatabaseConfig() && viewer.id !== "demo-student") {
-      const community = await getPrisma().community.findUnique({ where: { id: communityId.data }, select: { id: true } });
+      const community = await getPrisma().community.findFirst({
+        where: { id: communityId.data, universityId: viewer.university.id, status: "ACTIVE" },
+        select: { id: true },
+      });
       if (!community) return noStoreJson({ error: "Topluluk bulunamadı." }, { status: 404 });
       await getPrisma().$transaction(async (tx) => {
         const existing = await tx.communityMember.findUnique({
@@ -29,7 +32,7 @@ async function changeMembership(communityIdValue: string, joined: boolean) {
           await tx.communityMember.delete({
             where: { userId_communityId: { userId: viewer.id, communityId: communityId.data } },
           });
-          await tx.community.update({ where: { id: communityId.data }, data: { memberCount: { decrement: 1 } } });
+          await tx.community.updateMany({ where: { id: communityId.data, memberCount: { gt: 0 } }, data: { memberCount: { decrement: 1 } } });
         }
       });
     } else {

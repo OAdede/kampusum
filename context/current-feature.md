@@ -2,18 +2,19 @@
 
 ## Feature
 
-Kampüsüm production-ready MVP foundation
+Real multi-university campus platform
 
 ## Status
 
-Completed
+Production candidate verified; preview deployment ready for promotion
 
 ## Goals
 
-- Establish the documented Next.js, Neon/Prisma, Auth.js, and R2 architecture.
-- Deliver a responsive, navigable student campus application.
-- Make core interactions work in local demo mode and remain ready for real keys.
-- Cover validation and storage constraints with tests.
+- Replace production sample content with real user-created campus data.
+- Add LinkedIn-backed onboarding without overstating LinkedIn's identity claims.
+- Isolate all data and R2 files by the user's selected university.
+- Make schedules, events, communities, resources, conversations, moderation,
+  privacy export, and deletion usable end to end.
 
 ## History
 
@@ -30,3 +31,15 @@ Completed
   profile edits, resource downloads, and demo uploads to validated API routes;
   added durable local demo storage, production Prisma migrations, seed data,
   security headers, rate limiting, file-signature checks, and polished error UI.
+- 2026-07-13: Replaced the production demo data path with YÖK Atlas campus
+  onboarding, campus-scoped reads and mutations, protected file delivery,
+  real creation flows, reply viewing, reporting, policy consent, data export,
+  and complete account/file deletion.
+- 2026-07-14: Added ownership-aware editing and lifecycle controls for posts,
+  replies, resources, events, and communities; real notifications; blocking;
+  moderation queue, audit history, suspensions and restoration; legal pages and
+  versioned consent; protected R2 delivery; and production-safe account states.
+- 2026-07-14: Applied the trust/content migration to Neon, disabled the R2 public
+  development URL, removed its obsolete Vercel variables, passed lint,
+  TypeScript, 28 unit tests, production builds, dependency audit, desktop and
+  mobile browser flows, and deployed a verified Vercel preview candidate.

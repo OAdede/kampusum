@@ -1,21 +1,27 @@
 # Kampüsüm
 
-Kampüsüm; öğrencilerin ders programını, kampüs duyurularını, etkinlikleri,
-toplulukları ve ortak ders kaynaklarını tek bir uygulamada buluşturan responsive
-bir kampüs uygulamasıdır.
+Kampüsüm; farklı üniversitelerdeki öğrencilerin kendi kampüslerine ayrılmış ders
+programını, akışı, etkinlikleri, toplulukları ve ortak ders kaynaklarını tek bir
+uygulamada buluşturan bağımsız bir öğrenci ağıdır.
 
 ![Kampüsüm masaüstü görünümü](artifacts/dashboard-desktop-fixed.png)
 
 ## Neler var?
 
 - LinkedIn OpenID Connect ile Auth.js oturumu
+- YÖK Atlas kaynaklı 227 kurumluk kampüs seçimi ve ilk giriş kurulumu
+- Üniversite kimliğiyle ayrılmış, kampüsler arası erişimi engelleyen veri katmanı
 - Neon PostgreSQL ve Prisma 7 veri modeli
-- Cloudflare R2 dosya yükleme altyapısı
-- Günlük ders rotası ve haftalık program
-- Kampüs akışı, beğenme ve kaydetme etkileşimleri
-- Etkinlik filtreleme ve programa ekleme
-- Öğrenci topluluklarına katılma
-- Ders kaynağı arama, filtreleme, kaydetme ve paylaşma
+- Oturum ve kampüs kontrolünden geçen Cloudflare R2 dosya altyapısı
+- Kullanıcının oluşturup silebildiği kişisel ders ve teslim programı
+- Kampüs akışı; paylaşım ve yanıt oluşturma, düzenleme, silme, beğenme ve kaydetme
+- Etkinlik oluşturma, düzenleme, iptal etme, filtreleme ve programa ekleme
+- Öğrenci topluluğu kurma, yönetme ve topluluklara katılma
+- Ders kaynağı arama, filtreleme, kaydetme, paylaşma, düzenleme ve silme
+- Beğeni, yanıt, etkinlik ve topluluk hareketleri için gerçek zamanlı bildirim merkezi
+- Kullanıcı engelleme, içerik bildirme, moderasyon kuyruğu ve denetlenebilir yönetim geçmişi
+- Askıya alınmış hesap akışı ile kullanım koşulları, gizlilik ve topluluk kuralları sayfaları
+- Gerçek profil istatistikleri, veri dışa aktarma ve kalıcı hesap silme
 - Telefon, tablet ve masaüstüne uyumlu arayüz
 - Servis anahtarları olmadan çalışan güvenli yerel demo modu
 
@@ -57,6 +63,10 @@ Client ID ve Client Secret değerlerini `.env` dosyasındaki
 npx auth secret
 ```
 
+LinkedIn OIDC yalnızca ad, e-posta ve profil fotoğrafı gibi temel bilgileri
+sağlar; üniversite veya öğrenci durumunu doğrulamaz. Kullanıcı ilk girişte YÖK
+Atlas kataloğundan kampüsünü ve bölümünü kendisi seçer.
+
 ### 2. Neon ve Prisma
 
 Neon'da bir PostgreSQL projesi oluşturun. Pooled connection string değerini
@@ -68,8 +78,8 @@ npm run db:migrate:deploy
 npm run db:seed
 ```
 
-`db:seed`, boş veritabanına örnek etkinlikleri, toplulukları, duyuruyu ve kariyer
-kaynağını ekler. Gerçek kurum verileri hazırsa bu adım atlanabilir.
+`db:seed`, yalnızca YÖK Atlas üniversite kataloğunu ekler. Üretim ortamına örnek
+etkinlik, topluluk, profil veya paylaşım eklenmez.
 
 Geliştirme sırasında yeni migration oluşturmak için `npm run db:migrate`
 kullanılabilir.
@@ -82,11 +92,12 @@ Bir R2 bucket ve S3 API token oluşturup aşağıdaki alanları doldurun:
 - `R2_ACCESS_KEY_ID`
 - `R2_SECRET_ACCESS_KEY`
 - `R2_BUCKET_NAME`
-- `R2_PUBLIC_URL` (public/custom domain)
 
 Dosya API'si boyut, dosya adı, uzantı, MIME türü ve gerçek dosya imzasını
 doğrular; izin verilen dosyalar en fazla 10 MB olabilir. Production ortamında
-yükleme ve bütün veri değişiklikleri oturum gerektirir.
+yükleme ve bütün veri değişiklikleri oturum gerektirir. Bucket için R2 public
+development URL kapalı tutulmalıdır; yeni dosyalar yalnızca uygulamanın
+`/api/files/...` rotasından oturum ve kampüs yetkisi kontrol edilerek sunulur.
 
 Uygulama ayrıca güvenlik başlıkları, istek hız sınırı, sıkı Zod şemaları,
 kullanıcıya en yakın yetkilendirme kontrolleri ve güvenli hata ekranları içerir.
@@ -104,7 +115,7 @@ npm run test                # birim testleri
 npm run db:generate         # Prisma client üretimi
 npm run db:migrate          # geliştirme migration'ı
 npm run db:migrate:deploy   # mevcut migration'ları uygula
-npm run db:seed             # örnek başlangıç verilerini ekle
+npm run db:seed             # YÖK Atlas kurum kataloğunu ekle
 npm run db:studio           # Prisma Studio
 ```
 
@@ -117,7 +128,8 @@ Proje klasörünün adı veya konumu değiştirilirse Turbopack eski mutlak yolu
 src/app/                    sayfalar ve API route'ları
 src/components/             arayüz bileşenleri
 src/hooks/                  kalıcı istemci etkileşimleri
-src/lib/                    Prisma, R2, doğrulama ve örnek veriler
+src/lib/                    Prisma, R2, doğrulama ve kampüs güvenliği
+src/data/                   YÖK Atlas kurum kataloğu
 prisma/                     veri şeması ve migration
 context/                    ürün kapsamı ve çalışma kararları
 artifacts/                  doğrulanmış ekran görüntüleri

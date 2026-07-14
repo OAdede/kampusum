@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { postInputSchema, profileInputSchema, resourceInputSchema } from "@/lib/validators";
+import {
+  moderationInputSchema,
+  notificationReadSchema,
+  onboardingInputSchema,
+  postInputSchema,
+  profileInputSchema,
+  resourceInputSchema,
+} from "@/lib/validators";
 
 const validResource = {
   title: "Yapay Zekâ final özeti",
@@ -8,6 +15,7 @@ const validResource = {
   category: "NOTE" as const,
   url: "https://example.com/notlar",
   tags: ["final"],
+  rightsConfirmed: true,
 };
 
 describe("resourceInputSchema", () => {
@@ -40,6 +48,16 @@ describe("resourceInputSchema", () => {
     const parsed = resourceInputSchema.safeParse({ ...validResource, ownerId: "someone-else" });
     expect(parsed.success).toBe(false);
   });
+
+  it("allows a general link without a course code", () => {
+    const parsed = resourceInputSchema.safeParse({ ...validResource, category: "LINK", courseCode: "" });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("requires a course code for course materials", () => {
+    const parsed = resourceInputSchema.safeParse({ ...validResource, category: "SLIDE", courseCode: "" });
+    expect(parsed.success).toBe(false);
+  });
 });
 
 describe("mutation schemas", () => {
@@ -51,11 +69,37 @@ describe("mutation schemas", () => {
   it("validates profile portfolio protocols", () => {
     const parsed = profileInputSchema.safeParse({
       headline: "Yazılım öğrencisi",
+      faculty: "Mühendislik Fakültesi",
       department: "Bilgisayar Mühendisliği",
+      graduationYear: 2028,
+      campusRole: "STUDENT",
       portfolioUrl: "file:///etc/passwd",
       bio: "Ürün geliştirmeyi ve paylaşmayı seviyorum.",
       skills: ["TypeScript"],
     });
     expect(parsed.success).toBe(false);
+  });
+
+  it("requires explicit policy consent during onboarding", () => {
+    const parsed = onboardingInputSchema.safeParse({
+      universityExternalId: 123,
+      campusRole: "STUDENT",
+      faculty: "Mühendislik Fakültesi",
+      department: "Bilgisayar Mühendisliği",
+      graduationYear: 2028,
+      termsAccepted: true,
+      privacyAccepted: false,
+    });
+    expect(parsed.success).toBe(false);
+  });
+
+  it("requires a meaningful reason when suspending an account", () => {
+    expect(moderationInputSchema.safeParse({ reportId: "report-1", action: "SUSPEND", notes: "spam" }).success).toBe(false);
+    expect(moderationInputSchema.safeParse({ reportId: "report-1", action: "SUSPEND", notes: "Tekrarlanan kimlik avı bağlantıları." }).success).toBe(true);
+  });
+
+  it("requires notification ids unless all notifications are selected", () => {
+    expect(notificationReadSchema.safeParse({ ids: [], all: false }).success).toBe(false);
+    expect(notificationReadSchema.safeParse({ ids: [], all: true }).success).toBe(true);
   });
 });

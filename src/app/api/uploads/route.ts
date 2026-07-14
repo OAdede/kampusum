@@ -4,12 +4,12 @@ import { saveDemoFile } from "@/lib/demo-store";
 import { FILE_CONSTRAINTS, validateFileContent, validateFileMetadata } from "@/lib/file-validation";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { isR2Configured, uploadToR2 } from "@/lib/r2";
-import { requireApiViewer } from "@/lib/viewer";
+import { requireCampusViewer } from "@/lib/viewer";
 
 export async function POST(request: Request) {
-  const viewer = await requireApiViewer();
+  const viewer = await requireCampusViewer();
   if (!viewer) {
-    return noStoreJson({ error: "Oturum gerekli." }, { status: 401 });
+    return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
   }
 
   const rateLimit = checkRateLimit(`${viewer.id}:uploads:create`, 8, 60_000);
@@ -66,7 +66,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await uploadToR2(bytes, metadata, viewer.id);
+    const result = await uploadToR2(bytes, metadata, viewer.university.slug, viewer.id);
 
     return noStoreJson({
       success: true,

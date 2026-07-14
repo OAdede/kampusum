@@ -30,6 +30,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { usePersistentSet } from "@/hooks/use-persistent-set";
 import { useResourceUpload } from "@/hooks/use-resource-upload";
 import type { ResourceItem } from "@/lib/mock-data";
+import { ReportButton } from "@/components/moderation/report-button";
+import { ManageResourceActions } from "@/components/resources/manage-resource-actions";
 
 const filters = ["Tümü", "Ders notu", "Sunum", "Çıkmış soru", "Bağlantı"];
 const categoryMap = {
@@ -179,6 +181,7 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
         mimeType: uploaded?.mimeType,
         tags: [form.courseCode.toLocaleLowerCase("tr-TR")].filter(Boolean),
         url: form.url || undefined,
+        rightsConfirmed: true,
       };
 
       const response = await fetch("/api/resources", {
@@ -191,6 +194,7 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
 
       const item: ResourceItem = {
         id: result.data?.id || `local-${crypto.randomUUID()}`,
+        ownerId: "current-viewer",
         title: form.title,
         description: form.description,
         courseCode: form.courseCode.toLocaleUpperCase("tr-TR"),
@@ -203,6 +207,8 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
         downloads: 0,
         tags: [form.courseCode.toLocaleLowerCase("tr-TR")].filter(Boolean),
         url: form.url || uploaded?.fileUrl,
+        rawCategory: categoryMap[form.category],
+        canManage: true,
       };
 
       setResources((current) => [item, ...current]);
@@ -249,14 +255,14 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
               <div className="mt-4 flex flex-wrap gap-1.5">{resource.tags.map((tag) => <span key={tag} className="rounded-md bg-[#f1f4f8] px-2 py-1 font-mono text-[9px] text-[#6f7c92]">#{tag}</span>)}</div>
               <div className="mt-5 flex items-center justify-between border-t border-[#edf0f5] pt-4">
                 <div><p className="text-[10px] font-extrabold text-[#3d4961]">{resource.author}</p><p className="mt-0.5 font-mono text-[8px] text-[#8c96a8]">{resource.time} · {resource.fileType}</p></div>
-                <Button variant="outline" size="sm" disabled={pendingResourceId === resource.id} onClick={() => void openResource(resource)} className="h-8 rounded-lg px-3 text-[10px] font-extrabold">{pendingResourceId === resource.id ? <LoaderCircle className="size-3.5 animate-spin" /> : isLink ? <Link2 className="size-3.5" /> : <Download className="size-3.5" />}{isLink ? "Aç" : "İndir"}</Button>
+                <div className="flex items-center gap-1">{resource.canManage ? <ManageResourceActions resource={resource} onUpdated={(updated) => setResources((current) => current.map((item) => item.id === updated.id ? updated : item))} onDeleted={(resourceId) => setResources((current) => current.filter((item) => item.id !== resourceId))} /> : <ReportButton subjectType="RESOURCE" subjectId={resource.id} subjectLabel={resource.title} />}<Button variant="outline" size="sm" disabled={pendingResourceId === resource.id} onClick={() => void openResource(resource)} className="h-8 rounded-lg px-3 text-[11px] font-extrabold">{pendingResourceId === resource.id ? <LoaderCircle className="size-3.5 animate-spin" /> : isLink ? <Link2 className="size-3.5" /> : <Download className="size-3.5" />}{isLink ? "Aç" : "İndir"}</Button></div>
               </div>
             </article>
           );
         })}
       </div>
 
-      {shown.length === 0 && <div className="rounded-[24px] border border-dashed border-[#cfd7e4] bg-white/60 px-6 py-16 text-center"><BookOpenText className="mx-auto size-8 text-[#9aa5b7]" /><p className="mt-3 text-sm font-bold text-[#33405a]">Bu aramayla eşleşen kaynak yok.</p></div>}
+      {shown.length === 0 && <div className="rounded-[24px] border border-dashed border-[#cfd7e4] bg-white/60 px-6 py-16 text-center"><BookOpenText className="mx-auto size-8 text-[#9aa5b7]" /><p className="mt-3 text-sm font-bold text-[#33405a]">{resources.length === 0 ? "Kampüs kütüphanesi henüz boş" : "Bu aramayla eşleşen kaynak yok."}</p>{resources.length === 0 && <><p className="mx-auto mt-2 max-w-sm text-xs font-medium leading-5 text-[#7b879c]">Kendi hazırladığın notu, sunumu veya yararlı bir bağlantıyı paylaşarak ilk rafı sen doldurabilirsin.</p><Button onClick={() => setOpen(true)} className="mt-4 rounded-xl text-xs font-extrabold"><Plus className="size-4" />İlk kaynağı paylaş</Button></>}</div>}
 
       <Dialog open={open} onOpenChange={resetDialog}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-[24px] sm:max-w-[560px]">
@@ -269,7 +275,7 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
             <div className="mt-5 grid gap-4">
               <div className="grid gap-2"><Label htmlFor="resource-title">Başlık</Label><Input id="resource-title" required minLength={3} value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} placeholder="Örn. Yapay Zekâ final özeti" /></div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="grid gap-2"><Label htmlFor="course-code">Ders kodu</Label><Input id="course-code" required value={form.courseCode} onChange={(event) => setForm((current) => ({ ...current, courseCode: event.target.value }))} placeholder="BIL-312" /></div>
+                <div className="grid gap-2"><Label htmlFor="course-code">Ders kodu <span className="font-normal text-muted-foreground">(bağlantılarda isteğe bağlı)</span></Label><Input id="course-code" required={form.category !== "Bağlantı"} value={form.courseCode} onChange={(event) => setForm((current) => ({ ...current, courseCode: event.target.value }))} placeholder="BIL-312" /></div>
                 <div className="grid gap-2"><Label htmlFor="resource-category">Tür</Label><select id="resource-category" value={form.category} onChange={(event) => setForm((current) => ({ ...current, category: event.target.value as ResourceFormState["category"] }))} className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus:ring-2 focus:ring-ring/50">{Object.keys(categoryMap).map((category) => <option key={category}>{category}</option>)}</select></div>
               </div>
               <div className="grid gap-2"><Label htmlFor="resource-description">Açıklama</Label><Textarea id="resource-description" value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} placeholder="Bu kaynağın içeriğini kısaca anlat" className="min-h-20 resize-none" /></div>
@@ -286,6 +292,7 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
               </div>
 
               {progress > 0 && <div><div className="mb-2 flex justify-between text-[10px] font-bold text-muted-foreground"><span>Dosya yükleniyor</span><span>%{progress}</span></div><Progress value={progress} className="h-1.5" /></div>}
+              <label className="flex items-start gap-3 rounded-xl border border-[#e3e8f0] bg-[#f8f9fc] p-3 text-[10px] font-semibold leading-5 text-[#63708a]"><input type="checkbox" required className="mt-0.5 size-4 accent-[#2457d6]" /><span>Bu dosya veya bağlantıyı paylaşma hakkım olduğunu; kişisel veri, korsan içerik ya da sınav güvenliğini ihlal eden belge içermediğini onaylıyorum.</span></label>
             </div>
 
             <DialogFooter className="mt-6">

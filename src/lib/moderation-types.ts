@@ -1,0 +1,23 @@
+export interface ModerationQueueItem {
+  id: string;
+  subjectType: "POST" | "REPLY" | "RESOURCE" | "EVENT" | "COMMUNITY";
+  subjectId: string;
+  subjectLabel: string;
+  subjectPreview: string;
+  reason: "SPAM" | "HARASSMENT" | "PRIVACY" | "COPYRIGHT" | "MISLEADING" | "OTHER";
+  details: string;
+  reporter: string;
+  createdAt: string;
+  subjectOwnerId?: string;
+  subjectOwnerName?: string;
+  subjectOwnerRole?: "STUDENT" | "MODERATOR" | "ADMIN";
+}
+
+export interface SuspendedCampusUser {
+  id: string;
+  name: string;
+  email: string;
+  reason: string;
+  suspendedAt: string;
+  systemRole: "STUDENT" | "MODERATOR" | "ADMIN";
+}

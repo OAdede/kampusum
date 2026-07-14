@@ -1,8 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Bell, CheckCheck, Menu, Sparkles } from "lucide-react";
+import { Bell, CalendarDays, Heart, Inbox, Menu, MessageCircle, ShieldCheck } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { CommandSearch } from "@/components/layout/command-search";
 import { Button } from "@/components/ui/button";
@@ -24,14 +24,45 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import type { Viewer } from "@/lib/mock-data";
+import type { CampusNotification } from "@/lib/mock-data";
+import type { CampusSearchData } from "@/lib/campus-data";
 
 interface TopbarProps {
   viewer: Viewer;
   dateLabel: string;
+  searchData: CampusSearchData;
+  notificationData: { items: CampusNotification[]; unreadCount: number };
 }
 
-export function Topbar({ viewer, dateLabel }: TopbarProps) {
-  const router = useRouter();
+function NotificationIcon({ type }: { type: CampusNotification["type"] }) {
+  if (type === "POST_LIKE") return <Heart className="size-4" />;
+  if (type === "POST_REPLY") return <MessageCircle className="size-4" />;
+  if (type === "EVENT_UPDATED" || type === "EVENT_CANCELLED") return <CalendarDays className="size-4" />;
+  return <ShieldCheck className="size-4" />;
+}
+
+export function Topbar({ viewer, dateLabel, searchData, notificationData }: TopbarProps) {
+  const [notifications, setNotifications] = useState(notificationData.items);
+  const [unreadCount, setUnreadCount] = useState(notificationData.unreadCount);
+
+  const markAllRead = async (open: boolean) => {
+    if (!open || unreadCount === 0) return;
+    const previous = notifications;
+    const previousCount = unreadCount;
+    setNotifications((items) => items.map((item) => ({ ...item, read: true })));
+    setUnreadCount(0);
+    try {
+      const response = await fetch("/api/notifications/read", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ all: true, ids: [] }),
+      });
+      if (!response.ok) throw new Error("Bildirimler güncellenemedi.");
+    } catch {
+      setNotifications(previous);
+      setUnreadCount(previousCount);
+    }
+  };
 
   return (
     <header className="sticky top-0 z-40 flex h-[72px] items-center border-b border-[#dfe5ef]/90 bg-[#f5f7fb]/90 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
@@ -48,43 +79,44 @@ export function Topbar({ viewer, dateLabel }: TopbarProps) {
         </div>
 
         <div className="ml-auto flex items-center gap-2 sm:ml-0">
-          <CommandSearch />
+          <CommandSearch data={searchData} />
 
-          <DropdownMenu>
+          <DropdownMenu onOpenChange={(open) => void markAllRead(open)}>
             <DropdownMenuTrigger
               render={
                 <Button variant="outline" size="icon" className="relative size-10 rounded-xl border-[#dfe5ef] bg-white shadow-none" />
               }
             >
               <Bell className="size-4" />
-              <span className="absolute right-2 top-2 size-1.5 rounded-full bg-[#f26b5b] ring-2 ring-white" />
+              {unreadCount > 0 && <span className="absolute right-2 top-2 size-1.5 rounded-full bg-[#f26b5b] ring-2 ring-white" />}
               <span className="sr-only">Bildirimleri aç</span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-80 rounded-2xl p-2">
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="flex items-center justify-between px-2 py-2">
                   <span>Bildirimler</span>
-                  <span className="font-mono text-[10px] font-normal text-muted-foreground">2 YENİ</span>
+                  <span className="font-mono text-[11px] font-normal text-muted-foreground">
+                    {unreadCount > 0 ? `${unreadCount} yeni` : "Tümü okundu"}
+                  </span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => router.push("/etkinlikler")} className="cursor-pointer items-start gap-3 rounded-xl py-3">
-                  <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-[#e8efff] text-[#2457d6]">
-                    <Sparkles className="size-4" />
-                  </span>
-                  <span>
-                    <strong className="block text-xs">Staj buluşması yarın</strong>
-                    <span className="text-[11px] text-muted-foreground">CV kontrol masası 14.30’da açılıyor.</span>
-                  </span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/kaynaklar")} className="cursor-pointer items-start gap-3 rounded-xl py-3">
-                  <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-[#e5f6ee] text-[#2d8a62]">
-                    <CheckCheck className="size-4" />
-                  </span>
-                  <span>
-                    <strong className="block text-xs">Kaynağın kaydedildi</strong>
-                    <span className="text-[11px] text-muted-foreground">BIL-312 notu 18 kez indirildi.</span>
-                  </span>
-                </DropdownMenuItem>
+                {notifications.map((item) => (
+                  <DropdownMenuItem
+                    key={item.id}
+                    render={<Link href={item.href || "/dashboard"} />}
+                    className={`cursor-pointer items-start gap-3 rounded-xl py-3 ${item.read ? "opacity-70" : "bg-[#f4f7ff]"}`}
+                  >
+                    <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-[#e8efff] text-[#2457d6]">
+                      <NotificationIcon type={item.type} />
+                    </span>
+                    <span className="min-w-0">
+                      <strong className="block truncate text-xs">{item.title}</strong>
+                      <span className="line-clamp-2 text-[11px] leading-4 text-muted-foreground">{item.body}</span>
+                      <span className="mt-1 block font-mono text-[10px] text-[#8a95a7]">{item.time}</span>
+                    </span>
+                  </DropdownMenuItem>
+                ))}
+                {notifications.length === 0 && <div className="px-4 py-7 text-center"><Inbox className="mx-auto size-6 text-[#9aa5b7]" /><p className="mt-2 text-xs font-bold text-[#63708a]">Henüz bildirimin yok.</p><p className="mt-1 text-[11px] text-[#8792a6]">Yanıtlar ve etkinlik değişiklikleri burada görünür.</p></div>}
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -101,12 +133,12 @@ export function Topbar({ viewer, dateLabel }: TopbarProps) {
             <SheetContent side="right" className="w-[300px] p-6">
               <SheetHeader className="text-left">
                 <SheetTitle>Bugünün özeti</SheetTitle>
-                <SheetDescription>{viewer.department} · {viewer.year}</SheetDescription>
+                <SheetDescription>{viewer.university?.name || "Kampüsüm"} · {viewer.department}</SheetDescription>
               </SheetHeader>
               <div className="mt-6 rounded-2xl bg-[#13213c] p-4 text-white">
-                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/45">Sıradaki durak</p>
-                <p className="mt-2 font-heading text-lg font-bold">Yapay Zekâ</p>
-                <p className="mt-1 text-sm text-white/60">09.30 · E9 / 204</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/45">Kampüs alanın</p>
+                <p className="mt-2 font-heading text-lg font-bold">{viewer.university?.name || "Kampüsüm"}</p>
+                <p className="mt-1 text-sm text-white/60">{viewer.department}</p>
               </div>
               <nav className="mt-4 grid gap-2" aria-label="Hızlı bağlantılar">
                 <Link href="/etkinlikler" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Etkinlikleri keşfet</Link>

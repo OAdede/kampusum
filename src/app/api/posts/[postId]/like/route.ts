@@ -3,11 +3,11 @@ import { updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { entityIdSchema } from "@/lib/validators";
-import { requireApiViewer } from "@/lib/viewer";
+import { requireCampusViewer } from "@/lib/viewer";
 
 async function changeLike(postIdValue: string, liked: boolean) {
-  const viewer = await requireApiViewer();
-  if (!viewer) return noStoreJson({ error: "Oturum gerekli." }, { status: 401 });
+  const viewer = await requireCampusViewer();
+  if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
   const postId = entityIdSchema.safeParse(postIdValue);
   if (!postId.success) return noStoreJson({ error: postId.error.issues[0]?.message }, { status: 400 });
 
@@ -16,8 +16,23 @@ async function changeLike(postIdValue: string, liked: boolean) {
 
   try {
     if (hasDatabaseConfig() && viewer.id !== "demo-student") {
-      const post = await getPrisma().post.findUnique({ where: { id: postId.data }, select: { id: true } });
+      const post = await getPrisma().post.findFirst({
+        where: { id: postId.data, universityId: viewer.university.id, status: "ACTIVE" },
+        select: { id: true, authorId: true },
+      });
       if (!post) return noStoreJson({ error: "Gönderi bulunamadı." }, { status: 404 });
+      if (post.authorId !== viewer.id) {
+        const blocked = await getPrisma().userBlock.findFirst({
+          where: {
+            OR: [
+              { blockerId: viewer.id, blockedId: post.authorId },
+              { blockerId: post.authorId, blockedId: viewer.id },
+            ],
+          },
+          select: { blockerId: true },
+        });
+        if (blocked) return noStoreJson({ error: "Bu gönderiyle etkileşim kuramazsın." }, { status: 403 });
+      }
       await getPrisma().$transaction(async (tx) => {
         const existing = await tx.postLike.findUnique({
           where: { userId_postId: { userId: viewer.id, postId: postId.data } },
@@ -25,9 +40,28 @@ async function changeLike(postIdValue: string, liked: boolean) {
         if (liked && !existing) {
           await tx.postLike.create({ data: { userId: viewer.id, postId: postId.data } });
           await tx.post.update({ where: { id: postId.data }, data: { likeCount: { increment: 1 } } });
+          if (post.authorId !== viewer.id) {
+            await tx.notification.upsert({
+              where: { dedupeKey: `post-like:${postId.data}:${viewer.id}` },
+              create: {
+                userId: post.authorId,
+                actorId: viewer.id,
+                universityId: viewer.university.id,
+                type: "POST_LIKE",
+                title: "Yeni beğeni",
+                body: `${viewer.name} gönderini beğendi.`,
+                href: "/akis",
+                dedupeKey: `post-like:${postId.data}:${viewer.id}`,
+              },
+              update: { readAt: null, createdAt: new Date() },
+            });
+          }
         } else if (!liked && existing) {
           await tx.postLike.delete({ where: { userId_postId: { userId: viewer.id, postId: postId.data } } });
           await tx.post.update({ where: { id: postId.data }, data: { likeCount: { decrement: 1 } } });
+          await tx.notification.deleteMany({
+            where: { dedupeKey: `post-like:${postId.data}:${viewer.id}` },
+          });
         }
       });
     } else {

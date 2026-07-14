@@ -30,22 +30,22 @@ export default async function DashboardPage() {
                 {nextStop && <><span className="flex items-center gap-1.5"><Clock3 className="size-4 text-[#f5b942]" />{nextStop.time}–{nextStop.endTime}</span><span className="flex items-center gap-1.5"><MapPin className="size-4 text-[#f5b942]" />{nextStop.location}</span>{nextStop.code && <span className="font-mono">{nextStop.code}</span>}</>}
               </div>
             </div>
-            <a
+            {nextStop && <a
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${nextStop?.location || "kampüs"} kampüs`)}`}
               target="_blank"
               rel="noreferrer"
               className="flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-xs font-extrabold text-[#13213c] transition-transform hover:-translate-y-0.5"
             >
               <Navigation className="size-4 text-[#2457d6]" /> Yol tarifi
-            </a>
+            </a>}
           </div>
         </section>
 
         <section className="flex items-start gap-3 rounded-[20px] border border-[#ead891] bg-[#fff5d5] p-4 sm:items-center">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#f5b942] text-[#3f2f08]"><Sparkles className="size-4" /></span>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-extrabold text-[#4e3b0c]">Staj buluşması yarın 15.00’te</p>
-            <p className="mt-1 text-[11px] font-semibold leading-5 text-[#80641e]">CV’ni profilinden tamamla; şirket masalarına tek QR ile bırak.</p>
+            <p className="text-xs font-extrabold text-[#4e3b0c]">{featuredEvent ? `${featuredEvent.title} yaklaşıyor` : "Kampüs takvimi öğrencilerle büyür"}</p>
+            <p className="mt-1 text-[11px] font-semibold leading-5 text-[#80641e]">{featuredEvent ? `${featuredEvent.day} ${featuredEvent.month} · ${featuredEvent.time} · ${featuredEvent.location}` : "Bir atölye, buluşma veya etkinlik biliyorsan kampüs takvimine ekleyebilirsin."}</p>
           </div>
           <Link href="/etkinlikler" className="hidden items-center gap-1 text-xs font-extrabold text-[#6a4e08] sm:flex">İncele <ArrowRight className="size-3.5" /></Link>
         </section>

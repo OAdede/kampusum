@@ -1,9 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowUpRight, MapPin } from "lucide-react";
+import { FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowUpRight, LoaderCircle, MapPin, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -25,7 +29,56 @@ interface CampusRouteProps {
 }
 
 export function CampusRoute({ entries }: CampusRouteProps) {
+  const router = useRouter();
   const [programOpen, setProgramOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const addScheduleItem = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setSaving(true);
+    try {
+      const response = await fetch("/api/schedule", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: form.get("title"),
+          code: form.get("code"),
+          location: form.get("location"),
+          startsAt: new Date(String(form.get("startsAt"))).toISOString(),
+          endsAt: new Date(String(form.get("endsAt"))).toISOString(),
+          kind: form.get("kind"),
+          accent: form.get("accent"),
+        }),
+      });
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(payload.error || "Program kaydı eklenemedi.");
+      setAddOpen(false);
+      toast.success("Programına yeni bir durak eklendi");
+      router.refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Program kaydı eklenemedi.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteScheduleItem = async (id: string) => {
+    setDeletingId(id);
+    try {
+      const response = await fetch(`/api/schedule/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(payload.error || "Program kaydı silinemedi.");
+      toast.success("Program kaydı kaldırıldı");
+      router.refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Program kaydı silinemedi.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   return (
     <>
@@ -56,35 +109,47 @@ export function CampusRoute({ entries }: CampusRouteProps) {
         {entries.length === 0 && <p className="rounded-xl border border-dashed border-[#cfd7e4] px-4 py-7 text-center text-xs font-bold text-[#7b879c]">Programında yaklaşan bir durak yok.</p>}
       </div>
 
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => setProgramOpen(true)}
-          className="mt-5 h-auto w-full justify-between rounded-xl bg-[#f1f4f8] px-3.5 py-3 text-xs font-extrabold text-[#33405a] hover:bg-[#e8edf5]"
-        >
-          Haftalık program
-          <ArrowUpRight className="size-4 text-[#2457d6]" />
-        </Button>
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          <Button type="button" variant="outline" onClick={() => setAddOpen(true)} className="h-auto rounded-xl px-3 py-3 text-[10px] font-extrabold"><Plus className="size-4 text-[#2457d6]" />Durak ekle</Button>
+          <Button type="button" variant="ghost" onClick={() => setProgramOpen(true)} className="h-auto justify-between rounded-xl bg-[#f1f4f8] px-3 py-3 text-[10px] font-extrabold text-[#33405a] hover:bg-[#e8edf5]">Programı aç<ArrowUpRight className="size-4 text-[#2457d6]" /></Button>
+        </div>
       </section>
 
       <Dialog open={programOpen} onOpenChange={setProgramOpen}>
         <DialogContent className="rounded-[24px] sm:max-w-[520px]">
           <DialogHeader>
-            <DialogTitle className="font-heading text-xl">Bugünün programı</DialogTitle>
+            <DialogTitle className="font-heading text-xl">Yaklaşan programın</DialogTitle>
             <DialogDescription>Derslerin, etkinliklerin ve teslimlerin tek zaman çizelgesinde.</DialogDescription>
           </DialogHeader>
           <div className="mt-3 grid gap-2">
             {entries.map((entry) => (
-              <div key={entry.id} className="grid grid-cols-[54px_1fr] gap-3 rounded-xl border border-[#e5eaf2] bg-[#f8f9fc] p-3">
+              <div key={entry.id} className="grid grid-cols-[54px_1fr_auto] gap-3 rounded-xl border border-[#e5eaf2] bg-[#f8f9fc] p-3">
                 <span className="font-mono text-[11px] font-bold text-[#2457d6]">{entry.time}</span>
                 <div>
                   <p className="text-xs font-extrabold text-[#273550]">{entry.title}</p>
                   <p className="mt-1 text-[10px] font-semibold text-[#7b879c]">{entry.endTime} · {entry.location}{entry.code ? ` · ${entry.code}` : ""}</p>
                 </div>
+                <Button type="button" variant="ghost" size="icon-sm" disabled={deletingId === entry.id} onClick={() => void deleteScheduleItem(entry.id)} className="size-7 rounded-lg text-[#a34d45] hover:bg-[#ffe9e5] hover:text-[#a34d45]">{deletingId === entry.id ? <LoaderCircle className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}<span className="sr-only">Program kaydını sil</span></Button>
               </div>
             ))}
             {entries.length === 0 && <p className="rounded-xl border border-dashed border-[#cfd7e4] px-4 py-7 text-center text-xs font-bold text-[#7b879c]">Programın şu an boş.</p>}
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-[24px] sm:max-w-[520px]">
+          <form onSubmit={addScheduleItem}>
+            <DialogHeader><DialogTitle className="font-heading text-xl">Programına durak ekle</DialogTitle><DialogDescription>Ders, laboratuvar, etkinlik veya teslim tarihini kaydet.</DialogDescription></DialogHeader>
+            <div className="mt-5 grid gap-4">
+              <div className="grid gap-2"><Label htmlFor="schedule-title">Başlık</Label><Input id="schedule-title" name="title" required minLength={2} maxLength={100} placeholder="Örn. Veri Yapıları" /></div>
+              <div className="grid gap-4 sm:grid-cols-2"><div className="grid gap-2"><Label htmlFor="schedule-code">Ders kodu <span className="font-normal text-muted-foreground">(isteğe bağlı)</span></Label><Input id="schedule-code" name="code" maxLength={24} placeholder="BIL-204" /></div><div className="grid gap-2"><Label htmlFor="schedule-kind">Tür</Label><select id="schedule-kind" name="kind" defaultValue="CLASS" className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus:ring-2 focus:ring-ring/50"><option value="CLASS">Ders</option><option value="LAB">Laboratuvar</option><option value="EVENT">Etkinlik</option><option value="DEADLINE">Teslim</option></select></div></div>
+              <div className="grid gap-2"><Label htmlFor="schedule-location">Konum</Label><Input id="schedule-location" name="location" required maxLength={120} placeholder="Bina, salon veya çevrim içi adres" /></div>
+              <div className="grid gap-4 sm:grid-cols-2"><div className="grid gap-2"><Label htmlFor="schedule-start">Başlangıç</Label><Input id="schedule-start" name="startsAt" type="datetime-local" required /></div><div className="grid gap-2"><Label htmlFor="schedule-end">Bitiş</Label><Input id="schedule-end" name="endsAt" type="datetime-local" required /></div></div>
+              <div className="grid gap-2"><Label htmlFor="schedule-accent">Renk</Label><select id="schedule-accent" name="accent" defaultValue="blue" className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus:ring-2 focus:ring-ring/50"><option value="blue">Mavi</option><option value="mint">Nane</option><option value="saffron">Safran</option><option value="coral">Mercan</option></select></div>
+            </div>
+            <div className="mt-6 flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setAddOpen(false)}>Vazgeç</Button><Button type="submit" disabled={saving} className="font-extrabold">{saving && <LoaderCircle className="size-4 animate-spin" />}{saving ? "Ekleniyor…" : "Programa ekle"}</Button></div>
+          </form>
         </DialogContent>
       </Dialog>
     </>

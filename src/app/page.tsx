@@ -5,9 +5,9 @@ import { BrandMark } from "@/components/brand-mark";
 import { LoginButton } from "@/components/auth/login-button";
 
 const routeStops = [
-  { time: "09.30", title: "Yapay Zekâ", detail: "E9 · 204", color: "bg-[#2457d6]" },
-  { time: "11.30", title: "Web Programlama Lab", detail: "Lab 3", color: "bg-[#62b48d]" },
-  { time: "15.00", title: "Staj buluşması", detail: "Teknokent", color: "bg-[#f5b942]" },
+  { time: "09.30", title: "Dersin", detail: "Bina · Salon", color: "bg-[#2457d6]" },
+  { time: "11.30", title: "Laboratuvarın", detail: "Kampüs", color: "bg-[#62b48d]" },
+  { time: "15.00", title: "Topluluk buluşman", detail: "Etkinlik alanı", color: "bg-[#f5b942]" },
 ];
 
 export default function HomePage() {
@@ -63,10 +63,10 @@ export default function HomePage() {
           <div className="campus-shadow relative overflow-hidden rounded-[30px] border border-[#dfe5ef] bg-white p-5 sm:p-7">
             <div className="flex items-start justify-between">
               <div>
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#75819a]">13 Temmuz · Pazartesi</p>
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#75819a]">Örnek görünüm · Kişisel program</p>
                 <h2 className="mt-2 font-heading text-2xl font-bold tracking-[-0.04em] text-[#13213c]">Bugünün kampüs rotası</h2>
               </div>
-              <span className="grid size-10 place-items-center rounded-xl bg-[#13213c] font-mono text-xs font-bold text-white">3/4</span>
+              <span className="grid size-10 place-items-center rounded-xl bg-[#13213c] font-mono text-xs font-bold text-white">3</span>
             </div>
 
             <div className="relative mt-8 space-y-0 pl-12">
@@ -96,7 +96,7 @@ export default function HomePage() {
 
           <div className="absolute bottom-1 -left-1 max-w-[240px] rotate-[-2deg] rounded-2xl border border-[#ead891] bg-[#fff1c9] p-4 shadow-lg sm:-left-8">
             <p className="font-mono text-[9px] font-bold uppercase tracking-[0.15em] text-[#7b5d14]">Kampüsten</p>
-            <p className="mt-1.5 text-xs font-bold leading-5 text-[#4d3a0e]">Staj buluşmasına 184 öğrenci katılıyor.</p>
+            <p className="mt-1.5 text-xs font-bold leading-5 text-[#4d3a0e]">Kampüsündeki gerçek etkinlikler burada görünür.</p>
           </div>
         </div>
       </section>

@@ -1,0 +1,82 @@
+import { findUniversityByExternalId } from "@/data/universities";
+import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
+import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/policies";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { universityDetails } from "@/lib/universities";
+import { onboardingInputSchema } from "@/lib/validators";
+import { requireApiViewer } from "@/lib/viewer";
+
+export async function POST(request: Request) {
+  const viewer = await requireApiViewer();
+  if (!viewer) return noStoreJson({ error: "Oturum gerekli." }, { status: 401 });
+  if (!hasDatabaseConfig() || viewer.id === "demo-student") {
+    return noStoreJson({ error: "Kampüs profili için veritabanı bağlantısı gerekli." }, { status: 503 });
+  }
+
+  const rateLimit = checkRateLimit(`${viewer.id}:onboarding`, 8, 60_000);
+  if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
+
+  const parsed = await parseJsonBody(request, onboardingInputSchema);
+  if (!parsed.success) return parsed.response;
+
+  const catalogItem = findUniversityByExternalId(parsed.data.universityExternalId);
+  if (!catalogItem) {
+    return noStoreJson({ error: "Seçilen üniversite YÖK Atlas kataloğunda bulunamadı." }, { status: 400 });
+  }
+
+  const university = universityDetails(catalogItem);
+  const now = new Date();
+
+  try {
+    const result = await getPrisma().$transaction(async (tx) => {
+      const campus = await tx.university.upsert({
+        where: { externalId: university.externalId },
+        create: university,
+        update: {
+          name: university.name,
+          slug: university.slug,
+          location: university.location,
+          isActive: true,
+        },
+        select: { id: true, name: true, slug: true, location: true },
+      });
+
+      const user = await tx.user.update({
+        where: { id: viewer.id },
+        data: {
+          universityId: campus.id,
+          campusRole: parsed.data.campusRole,
+          campusMembershipStatus: "SELF_DECLARED",
+          faculty: parsed.data.faculty || null,
+          department: parsed.data.department,
+          graduationYear: parsed.data.graduationYear || null,
+          onboardingCompletedAt: now,
+          termsAcceptedAt: now,
+          privacyAcceptedAt: now,
+          termsVersion: TERMS_VERSION,
+          privacyVersion: PRIVACY_VERSION,
+        },
+        select: { id: true },
+      });
+
+      await Promise.all([
+        tx.post.updateMany({
+          where: { authorId: user.id, universityId: null },
+          data: { universityId: campus.id },
+        }),
+        tx.resource.updateMany({
+          where: { ownerId: user.id, universityId: null },
+          data: { universityId: campus.id },
+        }),
+      ]);
+
+      return campus;
+    });
+
+    return noStoreJson({ success: true, data: result });
+  } catch (error) {
+    console.error("Onboarding failed", error);
+    return noStoreJson({ error: "Kampüs profilin oluşturulamadı. Lütfen yeniden dene." }, { status: 500 });
+  }
+}

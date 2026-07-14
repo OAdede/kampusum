@@ -1,0 +1,47 @@
+import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { eventInputSchema } from "@/lib/validators";
+import { requireCampusViewer } from "@/lib/viewer";
+
+export async function POST(request: Request) {
+  const viewer = await requireCampusViewer();
+  if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
+  if (!hasDatabaseConfig() || viewer.id === "demo-student") {
+    return noStoreJson({ error: "Etkinlik oluşturmak için canlı veritabanı gerekli." }, { status: 503 });
+  }
+
+  const rateLimit = checkRateLimit(`${viewer.id}:events:create`, 6, 60 * 60_000);
+  if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
+  const parsed = await parseJsonBody(request, eventInputSchema);
+  if (!parsed.success) return parsed.response;
+
+  const startsAt = new Date(parsed.data.startsAt);
+  if (startsAt.getTime() < Date.now() - 5 * 60_000) {
+    return noStoreJson({ error: "Etkinlik başlangıcı geçmişte olamaz." }, { status: 400 });
+  }
+
+  try {
+    const event = await getPrisma().event.create({
+      data: {
+        universityId: viewer.university.id,
+        createdById: viewer.id,
+        title: parsed.data.title,
+        description: parsed.data.description,
+        organizer: parsed.data.organizer,
+        category: parsed.data.category,
+        location: parsed.data.location,
+        startsAt,
+        endsAt: parsed.data.endsAt ? new Date(parsed.data.endsAt) : null,
+        capacity: parsed.data.capacity || null,
+        coverColor: parsed.data.coverColor,
+        tags: parsed.data.tags,
+      },
+      select: { id: true, title: true, startsAt: true },
+    });
+    return noStoreJson({ success: true, data: event }, { status: 201 });
+  } catch (error) {
+    console.error("Event creation failed", error);
+    return noStoreJson({ error: "Etkinlik oluşturulamadı. Yeniden dene." }, { status: 500 });
+  }
+}

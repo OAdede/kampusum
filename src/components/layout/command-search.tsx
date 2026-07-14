@@ -19,7 +19,7 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import { campusEvents, communities, resourceItems } from "@/lib/mock-data";
+import type { CampusSearchData } from "@/lib/campus-data";
 
 interface SearchEntry {
   id: string;
@@ -28,28 +28,7 @@ interface SearchEntry {
   href: string;
 }
 
-const resources: SearchEntry[] = resourceItems.map((item) => ({
-  id: item.id,
-  label: item.title,
-  detail: `${item.courseCode} · ${item.category}`,
-  href: "/kaynaklar",
-}));
-
-const events: SearchEntry[] = campusEvents.map((item) => ({
-  id: item.id,
-  label: item.title,
-  detail: `${item.day} ${item.month} · ${item.location}`,
-  href: "/etkinlikler",
-}));
-
-const groups: SearchEntry[] = communities.map((item) => ({
-  id: item.id,
-  label: item.name,
-  detail: `${item.category} · ${item.members.toLocaleString("tr-TR")} üye`,
-  href: "/topluluklar",
-}));
-
-export function CommandSearch() {
+export function CommandSearch({ data }: { data: CampusSearchData }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
 
@@ -96,7 +75,7 @@ export function CommandSearch() {
         <CommandList>
           <CommandEmpty>Aramana uygun bir sonuç bulunamadı.</CommandEmpty>
           <CommandGroup heading="Kaynaklar">
-            {resources.map((item) => (
+            {data.resources.map((item: SearchEntry) => (
               <CommandItem key={item.id} value={`${item.label} ${item.detail}`} onSelect={() => choose(item.href)}>
                 <BookOpenText className="size-4 text-[#2457d6]" />
                 <span>{item.label}</span>
@@ -106,7 +85,7 @@ export function CommandSearch() {
           </CommandGroup>
           <CommandSeparator />
           <CommandGroup heading="Etkinlikler">
-            {events.map((item) => (
+            {data.events.map((item: SearchEntry) => (
               <CommandItem key={item.id} value={`${item.label} ${item.detail}`} onSelect={() => choose(item.href)}>
                 <CalendarDays className="size-4 text-[#f26b5b]" />
                 <span>{item.label}</span>
@@ -116,7 +95,7 @@ export function CommandSearch() {
           </CommandGroup>
           <CommandSeparator />
           <CommandGroup heading="Topluluklar">
-            {groups.map((item) => (
+            {data.communities.map((item: SearchEntry) => (
               <CommandItem key={item.id} value={`${item.label} ${item.detail}`} onSelect={() => choose(item.href)}>
                 <UsersRound className="size-4 text-[#62b48d]" />
                 <span>{item.label}</span>

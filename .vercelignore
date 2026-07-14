@@ -1,0 +1,6 @@
+# Never upload local credentials or downloaded environment files.
+.env
+.env.*
+
+# Local-only demo state is not part of a deployment.
+.data

@@ -27,7 +27,7 @@ export default function SignInPage() {
             ))}
           </div>
         </div>
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/30">Üniversiteler için bağımsız öğrenci deneyimi prototipi</p>
+        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/30">Üniversitelerden bağımsız, öğrencilerle büyüyen kampüs ağı</p>
       </section>
 
       <section className="flex min-h-dvh items-center justify-center px-5 py-10 sm:px-10">
@@ -43,7 +43,7 @@ export default function SignInPage() {
             <LoginButton linkedInReady={linkedInReady} demoReady={demoReady} className="mt-8 w-full" />
             <div className="my-7 h-px bg-[#e5eaf2]" />
             <p className="text-center text-[11px] font-medium leading-5 text-[#7a859b]">
-              Devam ederek topluluk kurallarını ve gizlilik politikasını kabul edersin. LinkedIn şifren Kampüsüm ile paylaşılmaz.
+              LinkedIn şifren Kampüsüm ile paylaşılmaz. İlk girişte <Link href="/kullanim-kosullari" className="font-bold text-[#2457d6] hover:underline">kullanım koşullarını</Link>, <Link href="/topluluk-kurallari" className="font-bold text-[#2457d6] hover:underline">topluluk kurallarını</Link> ve <Link href="/gizlilik" className="font-bold text-[#2457d6] hover:underline">gizlilik açıklamasını</Link> onaylaman istenir.
             </p>
           </div>
           {!linkedInReady && demoReady && (

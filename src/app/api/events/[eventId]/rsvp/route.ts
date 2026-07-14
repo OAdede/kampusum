@@ -4,11 +4,11 @@ import { campusEvents } from "@/lib/mock-data";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { entityIdSchema } from "@/lib/validators";
-import { requireApiViewer } from "@/lib/viewer";
+import { requireCampusViewer } from "@/lib/viewer";
 
 async function changeRsvp(eventIdValue: string, attending: boolean) {
-  const viewer = await requireApiViewer();
-  if (!viewer) return noStoreJson({ error: "Oturum gerekli." }, { status: 401 });
+  const viewer = await requireCampusViewer();
+  if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
   const eventId = entityIdSchema.safeParse(eventIdValue);
   if (!eventId.success) return noStoreJson({ error: eventId.error.issues[0]?.message }, { status: 400 });
   const rateLimit = checkRateLimit(`${viewer.id}:events:rsvp`, 30, 60_000);
@@ -16,15 +16,18 @@ async function changeRsvp(eventIdValue: string, attending: boolean) {
 
   try {
     if (hasDatabaseConfig() && viewer.id !== "demo-student") {
-      const event = await getPrisma().event.findUnique({
-        where: { id: eventId.data },
-        select: { id: true, capacity: true, _count: { select: { attendees: true } } },
+      const event = await getPrisma().event.findFirst({
+        where: { id: eventId.data, universityId: viewer.university.id, status: "ACTIVE", cancelledAt: null },
+        select: { id: true, startsAt: true, capacity: true, _count: { select: { attendees: true } } },
       });
       if (!event) return noStoreJson({ error: "Etkinlik bulunamadı." }, { status: 404 });
       const existing = await getPrisma().eventRsvp.findUnique({
         where: { userId_eventId: { userId: viewer.id, eventId: eventId.data } },
       });
       if (attending && !existing) {
+        if (event.startsAt <= new Date()) {
+          return noStoreJson({ error: "Başlamış bir etkinliğe yeni katılım eklenemez." }, { status: 409 });
+        }
         if (event.capacity && event._count.attendees >= event.capacity) {
           return noStoreJson({ error: "Etkinlik kontenjanı dolu." }, { status: 409 });
         }

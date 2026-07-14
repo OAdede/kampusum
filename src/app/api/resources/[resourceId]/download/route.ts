@@ -3,14 +3,14 @@ import { updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { entityIdSchema } from "@/lib/validators";
-import { requireApiViewer } from "@/lib/viewer";
+import { requireCampusViewer } from "@/lib/viewer";
 
 export async function POST(
   _request: Request,
   { params }: { params: Promise<{ resourceId: string }> },
 ) {
-  const viewer = await requireApiViewer();
-  if (!viewer) return noStoreJson({ error: "Oturum gerekli." }, { status: 401 });
+  const viewer = await requireCampusViewer();
+  if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
   const resourceId = entityIdSchema.safeParse((await params).resourceId);
   if (!resourceId.success) return noStoreJson({ error: resourceId.error.issues[0]?.message }, { status: 400 });
   const rateLimit = checkRateLimit(`${viewer.id}:resources:download`, 90, 60_000);
@@ -18,8 +18,13 @@ export async function POST(
 
   try {
     if (hasDatabaseConfig() && viewer.id !== "demo-student") {
+      const existing = await getPrisma().resource.findFirst({
+        where: { id: resourceId.data, universityId: viewer.university.id },
+        select: { id: true },
+      });
+      if (!existing) return noStoreJson({ error: "Kaynak bulunamadı." }, { status: 404 });
       const resource = await getPrisma().resource.update({
-        where: { id: resourceId.data },
+        where: { id: existing.id },
         data: { downloadCount: { increment: 1 } },
         select: { fileUrl: true, url: true },
       });
