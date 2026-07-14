@@ -49,3 +49,6 @@ Production candidate verified; preview deployment ready for promotion
   single-use tokens, Brevo delivery, server-side rollout switch, precise trust
   labels, rate limits, privacy
   disclosure, and a public verification-result flow.
+- 2026-07-14: Added a campus cold-start experience that detects empty content
+  areas and routes students directly into the existing post, event, community,
+  resource, and schedule creation flows without relying on sample data.

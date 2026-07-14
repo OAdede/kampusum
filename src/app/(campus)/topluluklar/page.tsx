@@ -6,11 +6,16 @@ import { getCommunitiesPageData } from "@/lib/campus-data";
 
 export const metadata: Metadata = { title: "Topluluklar" };
 
-export default async function CommunitiesPage() {
+export default async function CommunitiesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ yeni?: string | string[] }>;
+}) {
+  const params = await searchParams;
   const { communities, joinedIds } = await getCommunitiesPageData();
   return (
     <>
-      <PageHeader eyebrow="Öğrenci toplulukları" title="İnsanını bul" description="İlgine göre toplulukları keşfet, yaklaşan buluşmalarını gör ve kampüste birlikte üretmeye başla." action={<CreateCommunityDialog />} />
+      <PageHeader eyebrow="Öğrenci toplulukları" title="İnsanını bul" description="İlgine göre toplulukları keşfet, yaklaşan buluşmalarını gör ve kampüste birlikte üretmeye başla." action={<CreateCommunityDialog initialOpen={params.yeni === "1"} />} />
       <CommunitiesView communities={communities} initialJoinedIds={joinedIds} />
     </>
   );

@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { Hash, ImagePlus, Link2, Send, Sparkles, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Hash, ImagePlus, Link2, MessageCircle, Send, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { FeedPostCard } from "@/components/dashboard/feed-post-card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -15,9 +15,10 @@ interface FeedViewProps {
   initialPosts: FeedPost[];
   initialLikedPostIds: string[];
   initialSavedPostIds: string[];
+  initialCompose?: boolean;
 }
 
-export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSavedPostIds }: FeedViewProps) {
+export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSavedPostIds, initialCompose = false }: FeedViewProps) {
   const [posts, setPosts] = useState(initialPosts);
   const [content, setContent] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -27,6 +28,11 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const { upload, isUploading } = useResourceUpload();
+
+  useEffect(() => {
+    if (initialCompose) textareaRef.current?.focus();
+  }, [initialCompose]);
+
   const trendingTags = useMemo(() => {
     const counts = new Map<string, number>();
     for (const post of posts) {
@@ -133,7 +139,7 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
         </section>
 
         {posts.map((post, index) => <FeedPostCard key={post.id} post={post} imagePriority={index === 0} initialLikedPostIds={initialLikedPostIds} initialSavedPostIds={initialSavedPostIds} />)}
-        {posts.length === 0 && <section className="rounded-[22px] border border-dashed border-[#cfd7e4] bg-white/60 px-6 py-14 text-center"><Sparkles className="mx-auto size-8 text-[#9aa5b7]" /><h2 className="mt-3 font-heading text-lg font-bold text-[#33405a]">Kampüs akışı henüz boş</h2><p className="mx-auto mt-2 max-w-sm text-xs font-medium leading-5 text-[#7b879c]">Bir soru sorarak, duyuru paylaşarak veya yararlı bir kaynak önererek ilk katkıyı sen yapabilirsin.</p></section>}
+        {posts.length === 0 && <section className="rounded-[22px] border border-dashed border-[#cfd7e4] bg-white/60 px-6 py-14 text-center"><Sparkles className="mx-auto size-8 text-[#9aa5b7]" /><h2 className="mt-3 font-heading text-lg font-bold text-[#33405a]">Kampüs akışı henüz boş</h2><p className="mx-auto mt-2 max-w-sm text-xs font-medium leading-5 text-[#7b879c]">Bir soru sorarak, duyuru paylaşarak veya yararlı bir kaynak önererek ilk katkıyı sen yapabilirsin.</p><Button type="button" onClick={() => textareaRef.current?.focus()} className="mt-4 rounded-xl text-xs font-extrabold"><MessageCircle className="size-4" />İlk paylaşımı yaz</Button></section>}
       </div>
 
       <aside className="hidden space-y-4 lg:block">

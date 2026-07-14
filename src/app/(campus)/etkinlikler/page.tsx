@@ -7,7 +7,12 @@ import { getEventsPageData } from "@/lib/campus-data";
 
 export const metadata: Metadata = { title: "Etkinlikler" };
 
-export default async function EventsPage() {
+export default async function EventsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ yeni?: string | string[] }>;
+}) {
+  const params = await searchParams;
   const { events, rsvpIds } = await getEventsPageData();
   return (
     <>
@@ -15,7 +20,7 @@ export default async function EventsPage() {
         eyebrow="Kampüs takvimi"
         title="Planına renk kat"
         description="Atölyeleri, kariyer buluşmalarını ve öğrenci etkinliklerini keşfet; katılacaklarını tek dokunuşla programına ekle."
-        action={<div className="flex flex-wrap gap-2"><EventCalendarButton events={events} initialRsvpIds={rsvpIds} /><CreateEventDialog /></div>}
+        action={<div className="flex flex-wrap gap-2"><EventCalendarButton events={events} initialRsvpIds={rsvpIds} /><CreateEventDialog initialOpen={params.yeni === "1"} /></div>}
       />
       <EventsView events={events} initialRsvpIds={rsvpIds} />
     </>

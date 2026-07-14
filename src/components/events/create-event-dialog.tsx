@@ -12,9 +12,9 @@ import { Textarea } from "@/components/ui/textarea";
 
 const categories = ["Akademik", "Kariyer", "Teknoloji", "Sosyal", "Spor", "Sanat", "Gönüllülük"];
 
-export function CreateEventDialog() {
+export function CreateEventDialog({ initialOpen = false }: { initialOpen?: boolean }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [saving, setSaving] = useState(false);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {

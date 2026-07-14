@@ -324,6 +324,38 @@ export async function getResourcesPageData(): Promise<{
   };
 }
 
+export async function getCampusStarterPresence(): Promise<{
+  hasCommunities: boolean;
+  hasResources: boolean;
+}> {
+  const viewer = await getCurrentViewer();
+  if (viewer?.id === "demo-student" || (viewer && !hasDatabaseConfig())) {
+    const state = await getDemoState();
+    return {
+      hasCommunities: communities.length > 0,
+      hasResources: (state.resources.length ? state.resources : resourceItems).length > 0,
+    };
+  }
+  if (!viewer?.university || !viewer.onboardingCompleted) {
+    return { hasCommunities: false, hasResources: false };
+  }
+
+  const prisma = getPrisma();
+  const [communityCount, resourceCount] = await Promise.all([
+    prisma.community.count({
+      where: { universityId: viewer.university.id, status: "ACTIVE" },
+    }),
+    prisma.resource.count({
+      where: { universityId: viewer.university.id, status: "ACTIVE" },
+    }),
+  ]);
+
+  return {
+    hasCommunities: communityCount > 0,
+    hasResources: resourceCount > 0,
+  };
+}
+
 export async function getScheduleEntries(): Promise<ScheduleEntry[]> {
   const viewer = await getCurrentViewer();
   if (viewer?.id === "demo-student" || (viewer && !hasDatabaseConfig())) return scheduleEntries;

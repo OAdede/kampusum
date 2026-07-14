@@ -2,17 +2,36 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Clock3, MapPin, Navigation, Sparkles } from "lucide-react";
 import { CampusRoute } from "@/components/dashboard/campus-route";
+import { CampusStarter } from "@/components/dashboard/campus-starter";
 import { FeedPostCard } from "@/components/dashboard/feed-post-card";
 import { RsvpButton } from "@/components/events/rsvp-button";
 import { Badge } from "@/components/ui/badge";
-import { getEventsPageData, getFeedPageData, getScheduleEntries } from "@/lib/campus-data";
+import { getCampusStarterPresence, getEventsPageData, getFeedPageData, getScheduleEntries } from "@/lib/campus-data";
 
 export const metadata: Metadata = { title: "Bugün" };
 
-export default async function DashboardPage() {
-  const [feed, eventData, schedule] = await Promise.all([getFeedPageData(), getEventsPageData(), getScheduleEntries()]);
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ yeni?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const [feed, eventData, schedule, starterPresence] = await Promise.all([
+    getFeedPageData(),
+    getEventsPageData(),
+    getScheduleEntries(),
+    getCampusStarterPresence(),
+  ]);
   const featuredEvent = eventData.events[0];
   const nextStop = schedule.find((entry) => entry.current) || schedule[0];
+  const starterState = {
+    feedEmpty: feed.posts.length === 0,
+    eventsEmpty: eventData.events.length === 0,
+    communitiesEmpty: !starterPresence.hasCommunities,
+    resourcesEmpty: !starterPresence.hasResources,
+    scheduleEmpty: schedule.length === 0,
+  };
+  const starterAreaCount = Object.values(starterState).filter(Boolean).length;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -41,14 +60,16 @@ export default async function DashboardPage() {
           </div>
         </section>
 
-        <section className="flex items-start gap-3 rounded-[20px] border border-[#ead891] bg-[#fff5d5] p-4 sm:items-center">
+        {starterAreaCount >= 2 && <CampusStarter {...starterState} />}
+
+        {(featuredEvent || starterAreaCount < 2) && <section className="flex items-start gap-3 rounded-[20px] border border-[#ead891] bg-[#fff5d5] p-4 sm:items-center">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#f5b942] text-[#3f2f08]"><Sparkles className="size-4" /></span>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-extrabold text-[#4e3b0c]">{featuredEvent ? `${featuredEvent.title} yaklaşıyor` : "Kampüs takvimi öğrencilerle büyür"}</p>
             <p className="mt-1 text-[11px] font-semibold leading-5 text-[#80641e]">{featuredEvent ? `${featuredEvent.day} ${featuredEvent.month} · ${featuredEvent.time} · ${featuredEvent.location}` : "Bir atölye, buluşma veya etkinlik biliyorsan kampüs takvimine ekleyebilirsin."}</p>
           </div>
-          <Link href="/etkinlikler" className="hidden items-center gap-1 text-xs font-extrabold text-[#6a4e08] sm:flex">İncele <ArrowRight className="size-3.5" /></Link>
-        </section>
+          <Link href={featuredEvent ? "/etkinlikler" : "/etkinlikler?yeni=1"} className="hidden items-center gap-1 text-xs font-extrabold text-[#6a4e08] sm:flex">{featuredEvent ? "İncele" : "Etkinlik ekle"} <ArrowRight className="size-3.5" /></Link>
+        </section>}
 
         <section>
           <div className="mb-4 flex items-end justify-between">
@@ -61,12 +82,12 @@ export default async function DashboardPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             {feed.posts.slice(0, 2).map((post, index) => <FeedPostCard key={post.id} post={post} compact imagePriority={index === 0} initialLikedPostIds={feed.likedPostIds} initialSavedPostIds={feed.savedPostIds} />)}
           </div>
-          {feed.posts.length === 0 && <div className="rounded-[22px] border border-dashed border-[#cfd7e4] bg-white/60 px-5 py-10 text-center text-sm font-bold text-[#63708a]">Akış henüz boş. İlk paylaşımı sen yapabilirsin.</div>}
+          {feed.posts.length === 0 && <div className="rounded-[22px] border border-dashed border-[#cfd7e4] bg-white/60 px-5 py-10 text-center"><p className="text-sm font-bold text-[#63708a]">Akış henüz boş. İlk paylaşımı sen yapabilirsin.</p><Link href="/akis?yeni=1" className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-[#2457d6]">Paylaşım yaz <ArrowRight className="size-3.5" /></Link></div>}
         </section>
       </div>
 
       <aside className="space-y-5">
-        <CampusRoute entries={schedule} />
+        <CampusRoute entries={schedule} initialAddOpen={params.yeni === "program"} />
         {featuredEvent ? <section className="overflow-hidden rounded-[24px] border border-[#dfe5ef] bg-white shadow-[0_12px_38px_rgba(38,55,88,.05)]">
           <div className="flex gap-4 bg-[#edf3ff] p-5">
             <div className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[#2457d6] text-center text-white">
@@ -85,7 +106,7 @@ export default async function DashboardPage() {
               <RsvpButton eventId={featuredEvent.id} compact initialRsvpIds={eventData.rsvpIds} />
             </div>
           </div>
-        </section> : <section className="rounded-[24px] border border-dashed border-[#cfd7e4] bg-white/60 p-6 text-center"><p className="text-sm font-bold text-[#63708a]">Yaklaşan etkinlik bulunmuyor.</p></section>}
+        </section> : <section className="rounded-[24px] border border-dashed border-[#cfd7e4] bg-white/60 p-6 text-center"><p className="text-sm font-bold text-[#63708a]">Yaklaşan etkinlik bulunmuyor.</p><Link href="/etkinlikler?yeni=1" className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-[#2457d6]">Etkinlik ekle <ArrowRight className="size-3.5" /></Link></section>}
       </aside>
     </div>
   );
