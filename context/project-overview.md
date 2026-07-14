@@ -32,8 +32,12 @@ brings the daily student experience into one searchable, personal campus hub.
 - Cloudflare R2 through the AWS S3-compatible SDK.
 - Tailwind CSS v4 and shadcn/ui primitives.
 - Zod validation, Vitest unit tests, route-level authorization.
-- Shared-table multi-tenancy with `universityId` authorization at every read and
-  mutation boundary; R2 objects use campus-prefixed protected paths.
+- Shared-table multi-tenancy with `universityId` authorization at every local
+  read and mutation boundary; explicitly global editorial content uses
+  `ContentScope.GLOBAL`. R2 objects use campus-prefixed protected paths.
+- Durable PostgreSQL background jobs for account deletion and official RSS/ICS
+  event ingestion; imported events require moderator approval before publishing.
+- Immutable report evidence snapshots survive content and account deletion.
 
 ## Identity and verification boundary
 

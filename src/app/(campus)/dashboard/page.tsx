@@ -5,8 +5,10 @@ import { CampusRoute } from "@/components/dashboard/campus-route";
 import { CampusStarter } from "@/components/dashboard/campus-starter";
 import { FeedPostCard } from "@/components/dashboard/feed-post-card";
 import { RsvpButton } from "@/components/events/rsvp-button";
+import { CampusLinksCard } from "@/components/layout/CampusLinksCard";
 import { Badge } from "@/components/ui/badge";
 import { getCampusStarterPresence, getEventsPageData, getFeedPageData, getScheduleEntries } from "@/lib/campus-data";
+import { getCurrentCampusLinks } from "@/lib/campus-links";
 
 export const metadata: Metadata = { title: "Bugün" };
 
@@ -16,11 +18,12 @@ export default async function DashboardPage({
   searchParams: Promise<{ yeni?: string | string[] }>;
 }) {
   const params = await searchParams;
-  const [feed, eventData, schedule, starterPresence] = await Promise.all([
+  const [feed, eventData, schedule, starterPresence, campusLinks] = await Promise.all([
     getFeedPageData(),
     getEventsPageData(),
     getScheduleEntries(),
     getCampusStarterPresence(),
+    getCurrentCampusLinks(),
   ]);
   const featuredEvent = eventData.events[0];
   const nextStop = schedule.find((entry) => entry.current) || schedule[0];
@@ -88,6 +91,7 @@ export default async function DashboardPage({
 
       <aside className="space-y-5">
         <CampusRoute entries={schedule} initialAddOpen={params.yeni === "program"} />
+        <CampusLinksCard universityName={campusLinks.universityName} links={campusLinks.links} />
         {featuredEvent ? <section className="overflow-hidden rounded-[24px] border border-[#dfe5ef] bg-white shadow-[0_12px_38px_rgba(38,55,88,.05)]">
           <div className="flex gap-4 bg-[#edf3ff] p-5">
             <div className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[#2457d6] text-center text-white">

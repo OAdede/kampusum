@@ -1,4 +1,5 @@
 import { noStoreJson, rateLimitedJson } from "@/lib/api";
+import { visibleContentScopeWhere } from "@/lib/content-scope";
 import { updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -17,8 +18,12 @@ async function changeLike(postIdValue: string, liked: boolean) {
   try {
     if (hasDatabaseConfig() && viewer.id !== "demo-student") {
       const post = await getPrisma().post.findFirst({
-        where: { id: postId.data, universityId: viewer.university.id, status: "ACTIVE" },
-        select: { id: true, authorId: true },
+        where: {
+          id: postId.data,
+          status: "ACTIVE",
+          ...visibleContentScopeWhere(viewer.university.id),
+        },
+        select: { id: true, authorId: true, scope: true },
       });
       if (!post) return noStoreJson({ error: "Gönderi bulunamadı." }, { status: 404 });
       if (post.authorId !== viewer.id) {
@@ -40,7 +45,7 @@ async function changeLike(postIdValue: string, liked: boolean) {
         if (liked && !existing) {
           await tx.postLike.create({ data: { userId: viewer.id, postId: postId.data } });
           await tx.post.update({ where: { id: postId.data }, data: { likeCount: { increment: 1 } } });
-          if (post.authorId !== viewer.id) {
+          if (post.authorId !== viewer.id && post.scope === "LOCAL") {
             await tx.notification.upsert({
               where: { dedupeKey: `post-like:${postId.data}:${viewer.id}` },
               create: {

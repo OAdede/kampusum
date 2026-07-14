@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function CampusLayout({ children }: { children: React.ReactNode }) {
   const viewer = await getCurrentViewer();
   if (!viewer) redirect("/giris");
-  if (viewer.accountStatus === "SUSPENDED") redirect("/hesap-kisitli");
+  if (viewer.accountStatus !== "ACTIVE") redirect("/hesap-kisitli");
   if (!viewer.onboardingCompleted || !viewer.university) redirect("/baslangic");
   const [searchData, notificationData, unreadMessageCount] = await Promise.all([
     getCampusSearchData(),

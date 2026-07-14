@@ -1,10 +1,10 @@
 import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { requestAccountDeletion } from "@/lib/account-deletion";
 import { updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { deleteR2Prefix, isR2Configured } from "@/lib/r2";
 import { profileInputSchema } from "@/lib/validators";
-import { requireCampusViewer } from "@/lib/viewer";
+import { requireCampusViewer, requireOnboardedViewer } from "@/lib/viewer";
 
 export async function PATCH(request: Request) {
   const viewer = await requireCampusViewer();
@@ -52,22 +52,22 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE() {
-  const viewer = await requireCampusViewer();
+  const viewer = await requireOnboardedViewer();
   if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
   const rateLimit = await checkRateLimit(`${viewer.id}:profile:delete`, 3, 60 * 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
 
   try {
-    if (isR2Configured() && viewer.id !== "demo-student") {
-      await deleteR2Prefix(`${viewer.university.slug}/${viewer.id}/`);
-      await deleteR2Prefix(`${viewer.id}/`);
+    if (!hasDatabaseConfig() || viewer.id === "demo-student") {
+      return noStoreJson({ success: true, demo: true }, { status: 202 });
     }
-    if (hasDatabaseConfig() && viewer.id !== "demo-student") {
-      await getPrisma().user.delete({ where: { id: viewer.id } });
-    }
-    return noStoreJson({ success: true });
+    const deletion = await requestAccountDeletion(viewer);
+    return noStoreJson(
+      { success: true, data: { requestId: deletion.id, state: deletion.state } },
+      { status: 202 },
+    );
   } catch (error) {
-    console.error("Account deletion failed", error);
-    return noStoreJson({ error: "Hesap ve dosyalar tamamen silinemedi. İşlem durduruldu." }, { status: 500 });
+    console.error("Account deletion request failed", error);
+    return noStoreJson({ error: "Hesap silme isteği başlatılamadı." }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
 import { noStoreJson, rateLimitedJson } from "@/lib/api";
+import { visibleContentScopeWhere } from "@/lib/content-scope";
 import { updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -16,7 +17,11 @@ async function changeBookmark(postIdValue: string, saved: boolean) {
   try {
     if (hasDatabaseConfig() && viewer.id !== "demo-student") {
       const post = await getPrisma().post.findFirst({
-        where: { id: postId.data, universityId: viewer.university.id },
+        where: {
+          id: postId.data,
+          status: "ACTIVE",
+          ...visibleContentScopeWhere(viewer.university.id),
+        },
         select: { id: true },
       });
       if (!post) return noStoreJson({ error: "Gönderi bulunamadı." }, { status: 404 });

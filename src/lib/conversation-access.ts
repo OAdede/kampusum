@@ -12,6 +12,8 @@ export async function getConversationForViewer(conversationId: string, viewer: C
       connection: {
         status: "ACCEPTED",
         OR: [{ requesterId: viewer.id }, { recipientId: viewer.id }],
+        requester: { accountStatus: "ACTIVE" },
+        recipient: { accountStatus: "ACTIVE" },
       },
     },
     select: {

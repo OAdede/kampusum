@@ -26,6 +26,7 @@ export async function PATCH(request: Request) {
       subjectType: true,
       subjectId: true,
       status: true,
+      evidence: { select: { authorId: true } },
     },
   });
   if (!report) return noStoreJson({ error: "Bildirim kaydı bulunamadı." }, { status: 404 });
@@ -36,34 +37,60 @@ export async function PATCH(request: Request) {
     return noStoreJson({ error: "Profil bildiriminde yalnızca ihlal yok veya hesabı kısıtla kararı verilebilir." }, { status: 400 });
   }
 
-  const subjectWhere = { id: report.subjectId, universityId: viewer.university.id };
+  const subjectWhere = {
+    id: report.subjectId,
+    OR: [
+      { scope: "LOCAL" as const, universityId: viewer.university.id },
+      { scope: "GLOBAL" as const, universityId: null },
+    ],
+  };
   let owner: { id: string; role: "STUDENT" | "MODERATOR" | "ADMIN" } | null = null;
+  let subjectExists = false;
   if (report.subjectType === "POST") {
     const value = await prisma.post.findFirst({ where: subjectWhere, select: { author: { select: { id: true, role: true } } } });
     owner = value?.author || null;
+    subjectExists = Boolean(value);
   } else if (report.subjectType === "REPLY") {
     const value = await prisma.postReply.findFirst({
-      where: { id: report.subjectId, post: { universityId: viewer.university.id } },
+      where: {
+        id: report.subjectId,
+        post: {
+          OR: [
+            { scope: "LOCAL", universityId: viewer.university.id },
+            { scope: "GLOBAL", universityId: null },
+          ],
+        },
+      },
       select: { author: { select: { id: true, role: true } } },
     });
     owner = value?.author || null;
+    subjectExists = Boolean(value);
   } else if (report.subjectType === "RESOURCE") {
     const value = await prisma.resource.findFirst({ where: subjectWhere, select: { owner: { select: { id: true, role: true } } } });
     owner = value?.owner || null;
+    subjectExists = Boolean(value);
   } else if (report.subjectType === "EVENT") {
     const value = await prisma.event.findFirst({ where: subjectWhere, select: { createdBy: { select: { id: true, role: true } } } });
     owner = value?.createdBy || null;
+    subjectExists = Boolean(value);
   } else if (report.subjectType === "COMMUNITY") {
-    const value = await prisma.community.findFirst({ where: subjectWhere, select: { createdBy: { select: { id: true, role: true } } } });
+    const value = await prisma.community.findFirst({ where: { id: report.subjectId, universityId: viewer.university.id }, select: { createdBy: { select: { id: true, role: true } } } });
     owner = value?.createdBy || null;
+    subjectExists = Boolean(value);
   } else if (report.subjectType === "MESSAGE") {
     const value = await prisma.directMessage.findFirst({
       where: { id: report.subjectId, conversation: { universityId: viewer.university.id } },
       select: { sender: { select: { id: true, role: true } } },
     });
     owner = value?.sender || null;
+    subjectExists = Boolean(value);
   } else {
-    owner = await prisma.user.findFirst({ where: subjectWhere, select: { id: true, role: true } });
+    owner = await prisma.user.findFirst({ where: { id: report.subjectId, universityId: viewer.university.id }, select: { id: true, role: true } });
+    subjectExists = Boolean(owner);
+  }
+
+  if (!owner && report.evidence?.authorId) {
+    owner = await prisma.user.findUnique({ where: { id: report.evidence.authorId }, select: { id: true, role: true } });
   }
 
   if (!owner && parsed.data.action !== "DISMISS") {
@@ -102,7 +129,7 @@ export async function PATCH(request: Request) {
 
   try {
     await prisma.$transaction(async (tx) => {
-      if (contentStatus) {
+      if (contentStatus && subjectExists) {
         if (report.subjectType === "POST") {
           await tx.post.update({ where: { id: report.subjectId }, data: { status: contentStatus } });
         } else if (report.subjectType === "REPLY") {

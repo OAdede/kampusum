@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getDemoState } from "@/lib/demo-store";
+import { getHybridPostPage } from "@/lib/hybrid-content";
 import {
   campusEvents,
   communities,
@@ -99,35 +100,10 @@ export async function getFeedPageData(): Promise<{
   const hiddenUserIds = blocks.map((block) =>
     block.blockerId === viewer.id ? block.blockedId : block.blockerId,
   );
-  const posts = await prisma.post.findMany({
-      where: {
-        universityId: viewer.university.id,
-        status: "ACTIVE",
-        ...(hiddenUserIds.length ? { authorId: { notIn: hiddenUserIds } } : {}),
-      },
-      orderBy: { createdAt: "desc" },
-      take: 50,
-      select: {
-        id: true,
-        type: true,
-        content: true,
-        imageUrl: true,
-        tags: true,
-        likeCount: true,
-        replyCount: true,
-        createdAt: true,
-        author: {
-          select: {
-            id: true,
-            name: true,
-            department: true,
-            graduationYear: true,
-            campusRole: true,
-            campusMembershipStatus: true,
-          },
-        },
-      },
-    });
+  const { items: posts } = await getHybridPostPage({ id: viewer.id, university: { id: viewer.university.id } }, {
+    limit: 50,
+    hiddenAuthorIds: hiddenUserIds,
+  });
   const postIds = posts.map((post) => post.id);
   const [likes, saves] = await Promise.all([
     prisma.postLike.findMany({ where: { userId: viewer.id, postId: { in: postIds } }, select: { postId: true } }),
@@ -137,12 +113,14 @@ export async function getFeedPageData(): Promise<{
   return {
     posts: posts.map((post) => {
       const author = post.author.name || "Kampüsüm öğrencisi";
-      const role = [
-        post.author.department,
-        campusRoleLabel(post.author.campusRole, post.author.graduationYear, post.author.campusMembershipStatus),
-      ]
-        .filter(Boolean)
-        .join(" · ");
+      const role = post.scope === "GLOBAL"
+        ? `Tüm Kampüsler · ${post.sourceName || "Kampüsüm Ekibi"}`
+        : [
+            post.author.department,
+            campusRoleLabel(post.author.campusRole, post.author.graduationYear, post.author.campusMembershipStatus),
+          ]
+            .filter(Boolean)
+            .join(" · ");
       return {
         id: post.id,
         authorId: post.author.id,
@@ -183,8 +161,12 @@ export async function getEventsPageData(): Promise<{
   const [events, rsvps] = await Promise.all([
     prisma.event.findMany({
       where: {
-        universityId: viewer.university.id,
+        OR: [
+          { scope: "LOCAL", universityId: viewer.university.id },
+          { scope: "GLOBAL", universityId: null },
+        ],
         status: "ACTIVE",
+        publicationStatus: "PUBLISHED",
         startsAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
       },
       orderBy: { startsAt: "asc" },
@@ -295,7 +277,13 @@ export async function getResourcesPageData(): Promise<{
   const prisma = getPrisma();
   const [items, bookmarks] = await Promise.all([
     prisma.resource.findMany({
-      where: { universityId: viewer.university.id, status: "ACTIVE" },
+      where: {
+        status: "ACTIVE",
+        OR: [
+          { scope: "LOCAL", universityId: viewer.university.id },
+          { scope: "GLOBAL", universityId: null },
+        ],
+      },
       orderBy: { createdAt: "desc" },
       take: 100,
       include: { owner: { select: { name: true } } },

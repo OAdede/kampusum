@@ -11,7 +11,7 @@ uygulamada buluşturan bağımsız bir öğrenci ağıdır.
 - LinkedIn OpenID Connect ile Auth.js oturumu
 - İsteğe bağlı `.edu.tr` akademik e-posta doğrulaması
 - YÖK Atlas kaynaklı 227 kurumluk kampüs seçimi ve ilk giriş kurulumu
-- Üniversite kimliğiyle ayrılmış, kampüsler arası erişimi engelleyen veri katmanı
+- Yerel kampüs içeriğini global rehber ve fırsatlarla güvenli biçimde birleştiren LOCAL/GLOBAL veri kapsamı
 - Aynı kampüsteki öğrencileri bölüm ve ortak ilgi alanlarına göre bulma, güvenli profil görüntüleme ve davet bağlantısı
 - Aynı kampüs içinde karşılıklı onaylı bağlantı istekleri, bağlantı yönetimi ve engelleme halinde güvenli ilişki temizliği
 - Kabul edilmiş bağlantılar arasında özel mesajlaşma, okundu bilgisi, mesaj silme ve moderasyona bildirme
@@ -23,9 +23,10 @@ uygulamada buluşturan bağımsız bir öğrenci ağıdır.
 - Öğrenci topluluğu kurma, yönetme ve topluluklara katılma
 - Ders kaynağı arama, filtreleme, kaydetme, paylaşma, düzenleme ve silme
 - Beğeni, yanıt, etkinlik, bağlantı ve mesaj hareketleri için canlı bildirim merkezi
-- Kullanıcı engelleme, profil/içerik bildirme, moderasyon kuyruğu ve denetlenebilir yönetim geçmişi
+- Kullanıcı engelleme, değişmez şikâyet kanıtı, moderasyon kuyruğu ve denetlenebilir yönetim geçmişi
+- Resmî RSS/ICS etkinlik kaynakları, fingerprint tabanlı tekrar engelleme ve moderatör onay kuyruğu
 - Askıya alınmış hesap akışı ile kullanım koşulları, gizlilik ve topluluk kuralları sayfaları
-- Gerçek profil istatistikleri, veri dışa aktarma ve kalıcı hesap silme
+- Gerçek profil istatistikleri, veri dışa aktarma ve tekrar çalıştırılabilir arka plan işleriyle güvenli hesap silme
 - Telefon, tablet ve masaüstüne uyumlu arayüz
 - Servis anahtarları olmadan çalışan güvenli yerel demo modu
 
@@ -117,6 +118,18 @@ bir gönderimle doğrulandıktan sonra `ACADEMIC_EMAIL_ENABLED=true` yapılarak 
 kod değişikliği olmadan açılır; onay sürecinde `false` bırakılmalıdır.
 Doğrulama bağlantıları 30 dakika geçerlidir, tek kullanımlıktır ve veritabanında
 yalnızca SHA-256 özeti saklanır.
+
+### 5. Vercel Cron
+
+Etkinlik kaynakları ve güvenli hesap silme işleri `vercel.json` içindeki günlük
+cron rotalarıyla çalışır. Production ortamına en az 16 karakterlik rastgele bir
+`CRON_SECRET` ekleyin. Vercel bu değeri `Authorization: Bearer ...` başlığında
+gönderir; rotalar doğru başlık olmadan işlem yapmaz.
+
+- `/api/cron/fetch-events`: aktif RSS/ICS kaynaklarını kuyruğa alır ve işler.
+- `/api/cron/process-jobs`: bekleyen hesap silme state machine işlerini yürütür.
+- `/api/moderation/event-sources`: yöneticinin güvenilir kaynak tanımlamasını sağlar.
+- `/api/moderation/event-candidates`: moderatörün adayları onaylamasını veya reddetmesini sağlar.
 
 ## Komutlar
 

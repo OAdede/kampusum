@@ -23,13 +23,14 @@ export async function getModerationQueue(viewer: CampusViewer): Promise<Moderati
       details: true,
       createdAt: true,
       reporter: { select: { name: true, email: true } },
+      evidence: { select: { authorId: true, snapshot: true } },
     },
   });
 
   return Promise.all(reports.map(async (report) => {
     const where = { id: report.subjectId, universityId: viewer.university.id };
     type SubjectOwner = { id: string; name: string | null; role: "STUDENT" | "MODERATOR" | "ADMIN" };
-    let subject: { label: string; preview: string; owner: SubjectOwner } | null = null;
+    let subject: { label: string; preview: string; owner?: SubjectOwner } | null = null;
     if (report.subjectType === "POST") {
       const value = await prisma.post.findFirst({ where, select: { content: true, author: { select: { id: true, name: true, role: true } } } });
       if (value) subject = { label: "Gönderi", preview: value.content, owner: value.author };
@@ -53,7 +54,7 @@ export async function getModerationQueue(viewer: CampusViewer): Promise<Moderati
         where: { id: report.subjectId, conversation: { universityId: viewer.university.id } },
         select: { body: true, sender: { select: { id: true, name: true, role: true } } },
       });
-      if (value) subject = { label: "Özel mesaj", preview: value.body || "Mesaj silinmiş.", owner: value.sender };
+      if (value?.sender) subject = { label: "Özel mesaj", preview: value.body || "Mesaj silinmiş.", owner: value.sender };
     } else {
       const value = await prisma.user.findFirst({
         where: { id: report.subjectId, universityId: viewer.university.id },
@@ -66,6 +67,20 @@ export async function getModerationQueue(viewer: CampusViewer): Promise<Moderati
       };
     }
 
+    if (!subject && report.evidence?.snapshot && typeof report.evidence.snapshot === "object" && !Array.isArray(report.evidence.snapshot)) {
+      const snapshot = report.evidence.snapshot as Record<string, unknown>;
+      const stringField = (...keys: string[]) => keys.map((key) => snapshot[key]).find((value): value is string => typeof value === "string" && value.length > 0) || "";
+      const labels: Record<string, string> = { POST: "Gönderi", REPLY: "Yanıt", RESOURCE: "Kaynak", EVENT: "Etkinlik", COMMUNITY: "Topluluk", MESSAGE: "Özel mesaj", USER: "Profil" };
+      const owner = report.evidence.authorId
+        ? await prisma.user.findUnique({ where: { id: report.evidence.authorId }, select: { id: true, name: true, role: true } })
+        : null;
+      subject = {
+        label: stringField("title", "name") || labels[report.subjectType] || "İçerik",
+        preview: stringField("content", "body", "description", "bio", "headline") || "Kanıt anlık görüntüsü kaydedildi.",
+        owner: owner || undefined,
+      };
+    }
+
     return {
       id: report.id,
       subjectType: report.subjectType as ModerationQueueItem["subjectType"],
@@ -74,11 +89,11 @@ export async function getModerationQueue(viewer: CampusViewer): Promise<Moderati
       subjectPreview: truncate(subject?.preview || (report.subjectType === "USER" ? "Profil erişilebilir olmayabilir." : "İçerik yayından kaldırılmış olabilir.")),
       reason: report.reason,
       details: report.details || "Ek açıklama yok.",
-      reporter: report.reporter.name || report.reporter.email || "Kampüs kullanıcısı",
+      reporter: report.reporter?.name || report.reporter?.email || "Silinmiş veya anonim kullanıcı",
       createdAt: report.createdAt.toISOString(),
-      subjectOwnerId: subject?.owner.id,
-      subjectOwnerName: subject?.owner.name || undefined,
-      subjectOwnerRole: subject?.owner.role,
+      subjectOwnerId: subject?.owner?.id,
+      subjectOwnerName: subject?.owner?.name || undefined,
+      subjectOwnerRole: subject?.owner?.role,
     };
   }));
 }

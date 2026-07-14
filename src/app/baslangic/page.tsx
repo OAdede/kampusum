@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function OnboardingPage() {
   const viewer = await getCurrentViewer();
   if (!viewer) redirect("/giris");
-  if (viewer.accountStatus === "SUSPENDED") redirect("/hesap-kisitli");
+  if (viewer.accountStatus !== "ACTIVE") redirect("/hesap-kisitli");
   if (viewer.onboardingCompleted) redirect("/dashboard");
 
   const universities = universityCatalog.map((item) => universityDetails(item));

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   academicEmailRequestSchema,
+  adminEventCandidateReviewSchema,
   connectionActionSchema,
   connectionRequestSchema,
   messageInputSchema,
@@ -128,5 +129,11 @@ describe("mutation schemas", () => {
   it("requires notification ids unless all notifications are selected", () => {
     expect(notificationReadSchema.safeParse({ ids: [], all: false }).success).toBe(false);
     expect(notificationReadSchema.safeParse({ ids: [], all: true }).success).toBe(true);
+  });
+
+  it("validates admin event review payloads", () => {
+    expect(adminEventCandidateReviewSchema.safeParse({ candidateId: "candidate-1", action: "APPROVE" }).success).toBe(true);
+    expect(adminEventCandidateReviewSchema.safeParse({ candidateId: "candidate-1", action: "REJECT", rejectionReason: "" }).success).toBe(false);
+    expect(adminEventCandidateReviewSchema.safeParse({ candidateId: "candidate-1", action: "REJECT", rejectionReason: "Resmî kaynakla doğrulanamadı." }).success).toBe(true);
   });
 });
