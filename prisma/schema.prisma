@@ -109,58 +109,76 @@ enum ReportStatus {
 }
 
 model User {
-  id                     String                 @id @default(cuid())
-  name                   String?
-  email                  String?                @unique
-  emailVerified          DateTime?
-  image                  String?
-  headline               String?
-  faculty                String?
-  department             String?
-  studentNo              String?
-  graduationYear         Int?
-  bio                    String?                @db.Text
-  portfolioUrl           String?
-  skills                 String[]               @default([])
-  role                   UserRole               @default(STUDENT)
-  campusRole             CampusRole             @default(STUDENT)
-  campusMembershipStatus CampusMembershipStatus @default(SELF_DECLARED)
-  accountStatus          AccountStatus          @default(ACTIVE)
-  suspendedAt            DateTime?
-  suspensionReason       String?                @db.Text
-  universityId           String?
-  onboardingCompletedAt  DateTime?
-  termsAcceptedAt        DateTime?
-  privacyAcceptedAt      DateTime?
-  termsVersion           String?
-  privacyVersion         String?
-  createdAt              DateTime               @default(now())
-  updatedAt              DateTime               @updatedAt
+  id                      String                 @id @default(cuid())
+  name                    String?
+  email                   String?                @unique
+  emailVerified           DateTime?
+  academicEmail           String?                @unique
+  academicEmailVerifiedAt DateTime?
+  image                   String?
+  headline                String?
+  faculty                 String?
+  department              String?
+  studentNo               String?
+  graduationYear          Int?
+  bio                     String?                @db.Text
+  portfolioUrl            String?
+  skills                  String[]               @default([])
+  role                    UserRole               @default(STUDENT)
+  campusRole              CampusRole             @default(STUDENT)
+  campusMembershipStatus  CampusMembershipStatus @default(SELF_DECLARED)
+  accountStatus           AccountStatus          @default(ACTIVE)
+  suspendedAt             DateTime?
+  suspensionReason        String?                @db.Text
+  universityId            String?
+  onboardingCompletedAt   DateTime?
+  termsAcceptedAt         DateTime?
+  privacyAcceptedAt       DateTime?
+  termsVersion            String?
+  privacyVersion          String?
+  createdAt               DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt
 
-  university         University?        @relation(fields: [universityId], references: [id], onDelete: SetNull)
-  accounts           Account[]
-  sessions           Session[]
-  posts              Post[]
-  postLikes          PostLike[]
-  postSaves          PostBookmark[]
-  replies            PostReply[]
-  resources          Resource[]
-  bookmarks          Bookmark[]
-  eventRsvps         EventRsvp[]
-  memberships        CommunityMember[]
-  schedule           ScheduleItem[]
-  eventsCreated      Event[]            @relation("EventCreator")
-  communitiesCreated Community[]        @relation("CommunityCreator")
-  reports            ContentReport[]
-  notifications      Notification[]     @relation("NotificationRecipient")
-  notificationEvents Notification[]     @relation("NotificationActor")
-  blocksCreated      UserBlock[]        @relation("UserBlocker")
-  blocksReceived     UserBlock[]        @relation("UserBlocked")
-  moderationActions  ModerationAction[] @relation("ModerationActor")
+  university                University?                @relation(fields: [universityId], references: [id], onDelete: SetNull)
+  accounts                  Account[]
+  sessions                  Session[]
+  posts                     Post[]
+  postLikes                 PostLike[]
+  postSaves                 PostBookmark[]
+  replies                   PostReply[]
+  resources                 Resource[]
+  bookmarks                 Bookmark[]
+  eventRsvps                EventRsvp[]
+  memberships               CommunityMember[]
+  schedule                  ScheduleItem[]
+  eventsCreated             Event[]                    @relation("EventCreator")
+  communitiesCreated        Community[]                @relation("CommunityCreator")
+  reports                   ContentReport[]
+  notifications             Notification[]             @relation("NotificationRecipient")
+  notificationEvents        Notification[]             @relation("NotificationActor")
+  blocksCreated             UserBlock[]                @relation("UserBlocker")
+  blocksReceived            UserBlock[]                @relation("UserBlocked")
+  moderationActions         ModerationAction[]         @relation("ModerationActor")
+  academicEmailVerification AcademicEmailVerification?
 
   @@unique([universityId, studentNo])
   @@index([universityId])
   @@map("users")
+}
+
+model AcademicEmailVerification {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  email     String   @unique
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("academic_email_verifications")
 }
 
 model University {

@@ -30,6 +30,8 @@ export async function getCurrentViewer(): Promise<Viewer | null> {
             where: { id: session.user.id },
             select: {
               headline: true,
+              academicEmail: true,
+              academicEmailVerifiedAt: true,
               faculty: true,
               department: true,
               graduationYear: true,
@@ -57,6 +59,8 @@ export async function getCurrentViewer(): Promise<Viewer | null> {
         id: session.user.id,
         name,
         email: session.user.email || "",
+        academicEmail: storedUser?.academicEmail || "",
+        academicEmailVerifiedAt: storedUser?.academicEmailVerifiedAt?.toISOString() || null,
         image: session.user.image,
         initials: initials(name) || "KÖ",
         headline: storedUser?.headline || "",

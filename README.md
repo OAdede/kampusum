@@ -9,6 +9,7 @@ uygulamada buluşturan bağımsız bir öğrenci ağıdır.
 ## Neler var?
 
 - LinkedIn OpenID Connect ile Auth.js oturumu
+- İsteğe bağlı `.edu.tr` akademik e-posta doğrulaması
 - YÖK Atlas kaynaklı 227 kurumluk kampüs seçimi ve ilk giriş kurulumu
 - Üniversite kimliğiyle ayrılmış, kampüsler arası erişimi engelleyen veri katmanı
 - Neon PostgreSQL ve Prisma 7 veri modeli
@@ -101,6 +102,16 @@ development URL kapalı tutulmalıdır; yeni dosyalar yalnızca uygulamanın
 
 Uygulama ayrıca güvenlik başlıkları, istek hız sınırı, sıkı Zod şemaları,
 kullanıcıya en yakın yetkilendirme kontrolleri ve güvenli hata ekranları içerir.
+
+### 4. Ücretsiz Brevo e-posta doğrulaması
+
+Akademik e-posta doğrulamasını açmak için Brevo ücretsiz hesabından alınan API
+anahtarını `BREVO_API_KEY` alanına, Brevo'da doğrulanmış gönderici adresini
+`EMAIL_FROM` alanına ekleyin. Görünen gönderici adı isteğe bağlı olarak
+`EMAIL_FROM_NAME` ile değiştirilebilir. Bu kurulum özel alan adı satın almayı
+gerektirmez; ücretsiz planın günlük gönderim sınırı geçerlidir.
+Doğrulama bağlantıları 30 dakika geçerlidir, tek kullanımlıktır ve veritabanında
+yalnızca SHA-256 özeti saklanır.
 
 ## Komutlar
 

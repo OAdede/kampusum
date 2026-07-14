@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isTurkishAcademicEmail, normalizeAcademicEmail } from "@/lib/academic-email-core";
+
 const httpUrlSchema = z
   .string()
   .trim()
@@ -108,6 +110,18 @@ export const notificationReadSchema = z
     message: "Okundu olarak işaretlenecek bildirimleri seçin.",
     path: ["ids"],
   });
+
+export const academicEmailRequestSchema = z
+  .object({
+    email: z
+      .string()
+      .trim()
+      .email("Geçerli bir e-posta adresi girin.")
+      .max(254)
+      .transform(normalizeAcademicEmail)
+      .refine(isTurkishAcademicEmail, ".edu.tr uzantılı akademik e-posta adresini girin."),
+  })
+  .strict();
 
 export type ResourceInput = z.infer<typeof resourceInputSchema>;
 
