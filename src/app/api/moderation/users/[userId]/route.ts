@@ -16,7 +16,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ us
   if (!userId.success) return noStoreJson({ error: "Geçersiz kullanıcı kimliği." }, { status: 400 });
   const parsed = await parseJsonBody(request, userModerationInputSchema);
   if (!parsed.success) return parsed.response;
-  const rateLimit = checkRateLimit(`${viewer.id}:moderation:users`, 30, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:moderation:users`, 30, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
 
   const prisma = getPrisma();

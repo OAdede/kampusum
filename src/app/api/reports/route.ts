@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   if (!hasDatabaseConfig() || viewer.id === "demo-student") {
     return noStoreJson({ error: "Bildirim canlı hesaplarda kullanılabilir." }, { status: 503 });
   }
-  const rateLimit = checkRateLimit(`${viewer.id}:reports:create`, 12, 24 * 60 * 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:reports:create`, 12, 24 * 60 * 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
   const parsed = await parseJsonBody(request, reportInputSchema);
   if (!parsed.success) return parsed.response;

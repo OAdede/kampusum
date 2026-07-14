@@ -18,7 +18,7 @@ export async function GET(
     return noStoreJson({ error: "Bu dosyaya erişim yetkin yok." }, { status: 403 });
   }
 
-  const rateLimit = checkRateLimit(`${viewer.id}:files:read`, 180, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:files:read`, 180, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
 
   try {

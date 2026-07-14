@@ -11,7 +11,7 @@ async function changeLike(postIdValue: string, liked: boolean) {
   const postId = entityIdSchema.safeParse(postIdValue);
   if (!postId.success) return noStoreJson({ error: postId.error.issues[0]?.message }, { status: 400 });
 
-  const rateLimit = checkRateLimit(`${viewer.id}:posts:like`, 60, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:posts:like`, 60, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
 
   try {

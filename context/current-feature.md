@@ -43,3 +43,5 @@ Production candidate verified; preview deployment ready for promotion
   development URL, removed its obsolete Vercel variables, passed lint,
   TypeScript, 28 unit tests, production builds, dependency audit, desktop and
   mobile browser flows, and deployed a verified Vercel preview candidate.
+- 2026-07-14: Replaced instance-local API throttling with an atomic Neon-backed
+  limiter across all mutation routes and added a production health endpoint.

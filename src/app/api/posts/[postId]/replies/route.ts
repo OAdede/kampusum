@@ -81,7 +81,7 @@ export async function POST(
   if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
   const postId = entityIdSchema.safeParse((await params).postId);
   if (!postId.success) return noStoreJson({ error: postId.error.issues[0]?.message }, { status: 400 });
-  const rateLimit = checkRateLimit(`${viewer.id}:posts:reply`, 20, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:posts:reply`, 20, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
   const parsed = await parseJsonBody(request, replyInputSchema);
   if (!parsed.success) return parsed.response;

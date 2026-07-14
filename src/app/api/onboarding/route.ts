@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     return noStoreJson({ error: "Kampüs profili için veritabanı bağlantısı gerekli." }, { status: 503 });
   }
 
-  const rateLimit = checkRateLimit(`${viewer.id}:onboarding`, 8, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:onboarding`, 8, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
 
   const parsed = await parseJsonBody(request, onboardingInputSchema);

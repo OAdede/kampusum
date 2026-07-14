@@ -229,6 +229,16 @@ model VerificationToken {
   @@map("verification_tokens")
 }
 
+model RateLimitBucket {
+  key       String   @id
+  count     Int      @default(0)
+  resetAt   DateTime
+  updatedAt DateTime @updatedAt
+
+  @@index([resetAt])
+  @@map("rate_limit_buckets")
+}
+
 model Post {
   id           String        @id @default(cuid())
   authorId     String

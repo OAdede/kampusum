@@ -11,7 +11,7 @@ export async function POST(request: Request) {
     return noStoreJson({ error: "Program kaydı için canlı veritabanı gerekli." }, { status: 503 });
   }
 
-  const rateLimit = checkRateLimit(`${viewer.id}:schedule:create`, 30, 60 * 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:schedule:create`, 30, 60 * 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
   const parsed = await parseJsonBody(request, scheduleInputSchema);
   if (!parsed.success) return parsed.response;

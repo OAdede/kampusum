@@ -11,7 +11,7 @@ export async function POST(request: Request) {
     return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
   }
 
-  const rateLimit = checkRateLimit(`${viewer.id}:resources:create`, 12, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:resources:create`, 12, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
 
   const result = await parseJsonBody(request, resourceInputSchema);
