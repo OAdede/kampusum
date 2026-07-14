@@ -11,7 +11,7 @@ async function changeRsvp(eventIdValue: string, attending: boolean) {
   if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
   const eventId = entityIdSchema.safeParse(eventIdValue);
   if (!eventId.success) return noStoreJson({ error: eventId.error.issues[0]?.message }, { status: 400 });
-  const rateLimit = checkRateLimit(`${viewer.id}:events:rsvp`, 30, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:events:rsvp`, 30, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
 
   try {

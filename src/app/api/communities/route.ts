@@ -11,7 +11,7 @@ export async function POST(request: Request) {
     return noStoreJson({ error: "Topluluk oluşturmak için canlı veritabanı gerekli." }, { status: 503 });
   }
 
-  const rateLimit = checkRateLimit(`${viewer.id}:communities:create`, 3, 24 * 60 * 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:communities:create`, 3, 24 * 60 * 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
   const parsed = await parseJsonBody(request, communityInputSchema);
   if (!parsed.success) return parsed.response;

@@ -9,7 +9,7 @@ import { requireCampusViewer } from "@/lib/viewer";
 export async function PATCH(request: Request) {
   const viewer = await requireCampusViewer();
   if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
-  const rateLimit = checkRateLimit(`${viewer.id}:profile:update`, 10, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:profile:update`, 10, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
   const parsed = await parseJsonBody(request, profileInputSchema);
   if (!parsed.success) return parsed.response;
@@ -54,7 +54,7 @@ export async function PATCH(request: Request) {
 export async function DELETE() {
   const viewer = await requireCampusViewer();
   if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
-  const rateLimit = checkRateLimit(`${viewer.id}:profile:delete`, 3, 60 * 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:profile:delete`, 3, 60 * 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
 
   try {

@@ -9,7 +9,7 @@ export async function GET() {
   if (!hasDatabaseConfig() || viewer.id === "demo-student") {
     return noStoreJson({ error: "Veri dışa aktarma canlı hesaplarda kullanılabilir." }, { status: 503 });
   }
-  const rateLimit = checkRateLimit(`${viewer.id}:profile:export`, 5, 60 * 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:profile:export`, 5, 60 * 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
 
   const user = await getPrisma().user.findUnique({

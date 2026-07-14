@@ -20,7 +20,7 @@ export async function PATCH(
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
   const ids = await parseIds(params);
   if (!ids.postId.success || !ids.replyId.success) return noStoreJson({ error: "Geçersiz yanıt kimliği." }, { status: 400 });
-  const rateLimit = checkRateLimit(`${viewer.id}:replies:update`, 30, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:replies:update`, 30, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
   const parsed = await parseJsonBody(request, replyInputSchema);
   if (!parsed.success) return parsed.response;
@@ -59,7 +59,7 @@ export async function DELETE(
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
   const ids = await parseIds(params);
   if (!ids.postId.success || !ids.replyId.success) return noStoreJson({ error: "Geçersiz yanıt kimliği." }, { status: 400 });
-  const rateLimit = checkRateLimit(`${viewer.id}:replies:delete`, 20, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:replies:delete`, 20, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
   if (!hasDatabaseConfig() || viewer.id === "demo-student") {
     return noStoreJson({ success: true, demo: true });

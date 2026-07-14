@@ -11,7 +11,7 @@ async function changeMembership(communityIdValue: string, joined: boolean) {
   if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
   const communityId = entityIdSchema.safeParse(communityIdValue);
   if (!communityId.success) return noStoreJson({ error: communityId.error.issues[0]?.message }, { status: 400 });
-  const rateLimit = checkRateLimit(`${viewer.id}:communities:membership`, 30, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:communities:membership`, 30, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
 
   try {

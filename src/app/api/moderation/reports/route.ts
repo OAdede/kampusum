@@ -12,7 +12,7 @@ export async function PATCH(request: Request) {
   if (!hasDatabaseConfig() || viewer.id === "demo-student") {
     return noStoreJson({ error: "Moderasyon için canlı veritabanı gerekli." }, { status: 503 });
   }
-  const rateLimit = checkRateLimit(`${viewer.id}:moderation:reports`, 60, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:moderation:reports`, 60, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
   const parsed = await parseJsonBody(request, moderationInputSchema);
   if (!parsed.success) return parsed.response;

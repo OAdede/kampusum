@@ -16,7 +16,7 @@ export async function PATCH(
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
   const communityId = await parseCommunityId(params);
   if (!communityId.success) return noStoreJson({ error: communityId.error.issues[0]?.message }, { status: 400 });
-  const rateLimit = checkRateLimit(`${viewer.id}:communities:update`, 10, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:communities:update`, 10, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
   const parsed = await parseJsonBody(request, communityInputSchema);
   if (!parsed.success) return parsed.response;
@@ -47,7 +47,7 @@ export async function DELETE(
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
   const communityId = await parseCommunityId(params);
   if (!communityId.success) return noStoreJson({ error: communityId.error.issues[0]?.message }, { status: 400 });
-  const rateLimit = checkRateLimit(`${viewer.id}:communities:delete`, 6, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:communities:delete`, 6, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
   if (!hasDatabaseConfig() || viewer.id === "demo-student") return noStoreJson({ success: true, demo: true });
 

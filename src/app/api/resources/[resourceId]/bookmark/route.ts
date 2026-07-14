@@ -10,7 +10,7 @@ async function changeBookmark(resourceIdValue: string, saved: boolean) {
   if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
   const resourceId = entityIdSchema.safeParse(resourceIdValue);
   if (!resourceId.success) return noStoreJson({ error: resourceId.error.issues[0]?.message }, { status: 400 });
-  const rateLimit = checkRateLimit(`${viewer.id}:resources:bookmark`, 60, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:resources:bookmark`, 60, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
 
   try {

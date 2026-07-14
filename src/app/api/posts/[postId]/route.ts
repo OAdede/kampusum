@@ -17,7 +17,7 @@ export async function PATCH(
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
   const postId = await parsePostId(params);
   if (!postId.success) return noStoreJson({ error: postId.error.issues[0]?.message }, { status: 400 });
-  const rateLimit = checkRateLimit(`${viewer.id}:posts:update`, 20, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:posts:update`, 20, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
   const parsed = await parseJsonBody(request, postInputSchema);
   if (!parsed.success) return parsed.response;
@@ -60,7 +60,7 @@ export async function DELETE(
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
   const postId = await parsePostId(params);
   if (!postId.success) return noStoreJson({ error: postId.error.issues[0]?.message }, { status: 400 });
-  const rateLimit = checkRateLimit(`${viewer.id}:posts:delete`, 12, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:posts:delete`, 12, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
 
   try {

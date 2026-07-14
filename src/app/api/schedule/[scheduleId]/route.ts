@@ -16,7 +16,7 @@ export async function DELETE(
 
   const scheduleId = entityIdSchema.safeParse((await params).scheduleId);
   if (!scheduleId.success) return noStoreJson({ error: scheduleId.error.issues[0]?.message }, { status: 400 });
-  const rateLimit = checkRateLimit(`${viewer.id}:schedule:delete`, 30, 60 * 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:schedule:delete`, 30, 60 * 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
 
   const deleted = await getPrisma().scheduleItem.deleteMany({

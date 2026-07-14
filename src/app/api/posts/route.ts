@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   const viewer = await requireCampusViewer();
   if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
 
-  const rateLimit = checkRateLimit(`${viewer.id}:posts:create`, 10, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:posts:create`, 10, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
 
   const parsed = await parseJsonBody(request, postInputSchema);

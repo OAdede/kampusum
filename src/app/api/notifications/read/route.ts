@@ -8,7 +8,7 @@ export async function PATCH(request: Request) {
   const viewer = await requireCampusViewer();
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
 
-  const rateLimit = checkRateLimit(`${viewer.id}:notifications:read`, 30, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:notifications:read`, 30, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
 
   const parsed = await parseJsonBody(request, notificationReadSchema);

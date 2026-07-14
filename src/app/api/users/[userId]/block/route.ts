@@ -10,7 +10,7 @@ async function changeBlock(userIdValue: string, blocked: boolean) {
   const userId = entityIdSchema.safeParse(userIdValue);
   if (!userId.success) return noStoreJson({ error: userId.error.issues[0]?.message }, { status: 400 });
   if (userId.data === viewer.id) return noStoreJson({ error: "Kendini engelleyemezsin." }, { status: 400 });
-  const rateLimit = checkRateLimit(`${viewer.id}:users:block`, 20, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:users:block`, 20, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
   if (!hasDatabaseConfig() || viewer.id === "demo-student") return noStoreJson({ success: true, demo: true, blocked });
 

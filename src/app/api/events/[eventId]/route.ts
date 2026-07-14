@@ -16,7 +16,7 @@ export async function PATCH(
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
   const eventId = await parseEventId(params);
   if (!eventId.success) return noStoreJson({ error: eventId.error.issues[0]?.message }, { status: 400 });
-  const rateLimit = checkRateLimit(`${viewer.id}:events:update`, 12, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:events:update`, 12, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
   const parsed = await parseJsonBody(request, eventInputSchema);
   if (!parsed.success) return parsed.response;
@@ -84,7 +84,7 @@ export async function DELETE(
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
   const eventId = await parseEventId(params);
   if (!eventId.success) return noStoreJson({ error: eventId.error.issues[0]?.message }, { status: 400 });
-  const rateLimit = checkRateLimit(`${viewer.id}:events:cancel`, 8, 60_000);
+  const rateLimit = await checkRateLimit(`${viewer.id}:events:cancel`, 8, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
   if (!hasDatabaseConfig() || viewer.id === "demo-student") return noStoreJson({ success: true, demo: true, cancelled: true });
 
