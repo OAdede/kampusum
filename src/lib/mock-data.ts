@@ -7,10 +7,24 @@ export interface Viewer {
   headline: string;
   faculty: string;
   department: string;
+  graduationYear: number | null;
   year: string;
   bio: string;
   portfolioUrl: string;
   skills: string[];
+  campusRole: "STUDENT" | "GRADUATE" | "STAFF";
+  campusMembershipStatus: "SELF_DECLARED" | "ACADEMIC_EMAIL_VERIFIED" | "INSTITUTION_VERIFIED";
+  systemRole: "STUDENT" | "MODERATOR" | "ADMIN";
+  accountStatus: "ACTIVE" | "SUSPENDED";
+  suspensionReason?: string | null;
+  onboardingCompleted: boolean;
+  linkedInConnected: boolean;
+  university: {
+    id: string;
+    name: string;
+    slug: string;
+    location?: string | null;
+  } | null;
 }
 
 export interface ScheduleEntry {
@@ -27,6 +41,7 @@ export interface ScheduleEntry {
 
 export interface FeedPost {
   id: string;
+  authorId?: string;
   author: string;
   initials: string;
   role: string;
@@ -38,10 +53,13 @@ export interface FeedPost {
   tone: "blue" | "mint" | "saffron" | "coral" | "violet";
   kind?: "Duyuru" | "Soru" | "Kaynak";
   imageUrl?: string;
+  canManage?: boolean;
+  membershipStatus?: Viewer["campusMembershipStatus"];
 }
 
 export interface CampusEvent {
   id: string;
+  createdById?: string;
   day: string;
   month: string;
   title: string;
@@ -50,22 +68,30 @@ export interface CampusEvent {
   location: string;
   category: string;
   attendeeCount: number;
-  capacity: number;
+  capacity: number | null;
   accent: "blue" | "mint" | "saffron" | "coral" | "violet";
+  description?: string;
+  startsAt?: string;
+  endsAt?: string | null;
+  cancelled?: boolean;
+  canManage?: boolean;
 }
 
 export interface Community {
   id: string;
+  createdById?: string;
   name: string;
   description: string;
   category: string;
   members: number;
   accent: "blue" | "mint" | "saffron" | "coral" | "violet";
   initials: string;
+  canManage?: boolean;
 }
 
 export interface ResourceItem {
   id: string;
+  ownerId?: string;
   title: string;
   description: string;
   courseCode: string;
@@ -76,6 +102,18 @@ export interface ResourceItem {
   downloads: number;
   tags: string[];
   url?: string;
+  rawCategory?: "NOTE" | "SLIDE" | "EXAM" | "BOOK" | "LINK" | "OTHER";
+  canManage?: boolean;
+}
+
+export interface CampusNotification {
+  id: string;
+  type: "POST_LIKE" | "POST_REPLY" | "EVENT_UPDATED" | "EVENT_CANCELLED" | "MODERATION" | "SYSTEM";
+  title: string;
+  body: string;
+  href?: string;
+  read: boolean;
+  time: string;
 }
 
 export const demoViewer: Viewer = {
@@ -86,10 +124,24 @@ export const demoViewer: Viewer = {
   headline: "Yazılım mühendisliği öğrencisi",
   faculty: "Mühendislik ve Doğa Bilimleri Fakültesi",
   department: "Bilgisayar Mühendisliği",
+  graduationYear: 2027,
   year: "3. sınıf",
   bio: "Web teknolojileri ve yapay zekâ alanında ürün geliştiriyorum. Kampüs içi açık kaynak projelerinde ekip arıyorum; özellikle Next.js, TypeScript ve kullanıcı deneyimi üzerine çalışıyorum.",
   portfolioUrl: "",
   skills: ["Next.js", "TypeScript", "Prisma", "UI/UX", "Yapay zekâ", "Açık kaynak"],
+  campusRole: "STUDENT",
+  campusMembershipStatus: "SELF_DECLARED",
+  systemRole: "STUDENT",
+  accountStatus: "ACTIVE",
+  suspensionReason: null,
+  onboardingCompleted: true,
+  linkedInConnected: false,
+  university: {
+    id: "demo-university",
+    name: "Örnek Üniversite",
+    slug: "ornek-universite",
+    location: "Tanıtım kampüsü",
+  },
 };
 
 export const scheduleEntries: ScheduleEntry[] = [

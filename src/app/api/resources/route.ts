@@ -3,12 +3,12 @@ import { updateDemoState } from "@/lib/demo-store";
 import { hasDatabaseConfig, getPrisma } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { resourceInputSchema } from "@/lib/validators";
-import { requireApiViewer } from "@/lib/viewer";
+import { requireCampusViewer } from "@/lib/viewer";
 
 export async function POST(request: Request) {
-  const viewer = await requireApiViewer();
+  const viewer = await requireCampusViewer();
   if (!viewer) {
-    return noStoreJson({ error: "Oturum gerekli." }, { status: 401 });
+    return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
   }
 
   const rateLimit = checkRateLimit(`${viewer.id}:resources:create`, 12, 60_000);
@@ -19,8 +19,17 @@ export async function POST(request: Request) {
 
   if (hasDatabaseConfig() && viewer.id !== "demo-student") {
     try {
+      const { rightsConfirmed, ...resourceData } = result.data;
+      if (!rightsConfirmed) {
+        return noStoreJson({ error: "Paylaşım hakkı onayı gerekli." }, { status: 400 });
+      }
       const resource = await getPrisma().resource.create({
-        data: { ownerId: viewer.id, ...result.data },
+        data: {
+          ownerId: viewer.id,
+          universityId: viewer.university.id,
+          rightsConfirmedAt: new Date(),
+          ...resourceData,
+        },
         select: {
           id: true,
           title: true,

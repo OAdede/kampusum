@@ -2,7 +2,7 @@
 
 import { FormEvent, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, Pencil, Save } from "lucide-react";
+import { Download, LoaderCircle, LogOut, Pencil, Save, Trash2 } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -29,9 +29,16 @@ export function ProfileActions({ linkedInReady, viewer }: ProfileActionsProps) {
   const [pending, startTransition] = useTransition();
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [form, setForm] = useState({
     headline: viewer.headline,
+    faculty: viewer.faculty,
     department: viewer.department,
+    graduationYear: viewer.graduationYear?.toString() || "",
+    campusRole: viewer.campusRole,
     portfolioUrl: viewer.portfolioUrl,
     bio: viewer.bio,
     skills: viewer.skills.join(", "),
@@ -57,7 +64,10 @@ export function ProfileActions({ linkedInReady, viewer }: ProfileActionsProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           headline: form.headline,
+          faculty: form.faculty,
           department: form.department,
+          graduationYear: form.graduationYear ? Number(form.graduationYear) : null,
+          campusRole: form.campusRole,
           portfolioUrl: form.portfolioUrl,
           bio: form.bio,
           skills: form.skills.split(",").map((skill) => skill.trim()).filter(Boolean),
@@ -72,6 +82,45 @@ export function ProfileActions({ linkedInReady, viewer }: ProfileActionsProps) {
       toast.error(error instanceof Error ? error.message : "Profil kaydedilemedi.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const exportData = async () => {
+    setExporting(true);
+    try {
+      const response = await fetch("/api/profile/export");
+      if (!response.ok) {
+        const payload = (await response.json()) as { error?: string };
+        throw new Error(payload.error || "Verilerin hazırlanamadı.");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `kampusum-verilerim-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      toast.success("Verilerinin bir kopyası indirildi");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Verilerin hazırlanamadı.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const deleteAccount = async () => {
+    if (deleteConfirmation !== "SİL") return;
+    setDeleting(true);
+    try {
+      const response = await fetch("/api/profile", { method: "DELETE" });
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(payload.error || "Hesap silinemedi.");
+      await signOut({ redirectTo: "/" });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Hesap silinemedi.");
+      setDeleting(false);
     }
   };
 
@@ -96,6 +145,21 @@ export function ProfileActions({ linkedInReady, viewer }: ProfileActionsProps) {
                 <Label htmlFor="profile-department">Bölüm</Label>
                 <Input id="profile-department" required value={form.department} onChange={(event) => setForm((current) => ({ ...current, department: event.target.value }))} />
               </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-2">
+                  <Label htmlFor="profile-faculty">Fakülte</Label>
+                  <Input id="profile-faculty" value={form.faculty} onChange={(event) => setForm((current) => ({ ...current, faculty: event.target.value }))} />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="profile-year">Mezuniyet yılı</Label>
+                  <Input id="profile-year" type="number" min={1950} max={2100} value={form.graduationYear} onChange={(event) => setForm((current) => ({ ...current, graduationYear: event.target.value }))} />
+                </div>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="profile-role">Kampüsteki durumun</Label>
+                <select id="profile-role" value={form.campusRole} onChange={(event) => setForm((current) => ({ ...current, campusRole: event.target.value as Viewer["campusRole"] }))} className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus:ring-2 focus:ring-ring/50"><option value="STUDENT">Öğrenci (beyan)</option><option value="GRADUATE">Mezun (beyan)</option><option value="STAFF">Akademik / idari personel (beyan)</option></select>
+                <p className="text-xs font-semibold leading-5 text-muted-foreground">Bu seçim LinkedIn tarafından doğrulanmaz. Doğrulama eklenene kadar profilinde beyan olarak gösterilir.</p>
+              </div>
               <div className="grid gap-2">
                 <Label htmlFor="profile-portfolio">Portfolyo bağlantısı</Label>
                 <Input id="profile-portfolio" type="url" value={form.portfolioUrl} onChange={(event) => setForm((current) => ({ ...current, portfolioUrl: event.target.value }))} placeholder="https://" />
@@ -117,6 +181,17 @@ export function ProfileActions({ linkedInReady, viewer }: ProfileActionsProps) {
           </form>
         </DialogContent>
       </Dialog>
+
+      {viewer.linkedInConnected && <Button variant="outline" onClick={() => void exportData()} disabled={exporting} className="rounded-xl bg-white text-xs font-extrabold">{exporting ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}Verilerimi indir</Button>}
+
+      {viewer.linkedInConnected && <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <DialogTrigger render={<Button variant="ghost" className="rounded-xl text-xs font-extrabold text-[#a34d45] hover:bg-[#ffe9e5] hover:text-[#a34d45]" />}><Trash2 className="size-4" />Hesabı sil</DialogTrigger>
+        <DialogContent className="rounded-[24px] sm:max-w-[480px]">
+          <DialogHeader><DialogTitle className="font-heading text-xl text-[#8f3932]">Hesabını kalıcı olarak sil</DialogTitle><DialogDescription>Profilin, paylaşımların, kaynakların, programın ve yüklediğin dosyalar silinir. Bu işlem geri alınamaz.</DialogDescription></DialogHeader>
+          <div className="mt-5 grid gap-2"><Label htmlFor="delete-confirmation">Onaylamak için <strong>SİL</strong> yaz</Label><Input id="delete-confirmation" value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} autoComplete="off" /></div>
+          <DialogFooter className="mt-6"><Button type="button" variant="ghost" onClick={() => setDeleteOpen(false)}>Vazgeç</Button><Button type="button" variant="destructive" disabled={deleteConfirmation !== "SİL" || deleting} onClick={() => void deleteAccount()}>{deleting ? <LoaderCircle className="size-4 animate-spin" /> : <Trash2 className="size-4" />}{deleting ? "Siliniyor…" : "Hesabı ve verileri sil"}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>}
 
       <Button variant="ghost" onClick={leave} disabled={pending} className="rounded-xl text-xs font-extrabold text-[#c34c40] hover:bg-[#ffe9e5] hover:text-[#c34c40]"><LogOut className="size-4" />{pending ? "Çıkılıyor…" : "Çıkış yap"}</Button>
     </div>

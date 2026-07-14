@@ -1,8 +1,9 @@
 import "server-only";
 
 import {
+  DeleteObjectsCommand,
   DeleteObjectCommand,
-  GetObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -15,8 +16,7 @@ export function isR2Configured(): boolean {
     process.env.R2_ACCOUNT_ID &&
       process.env.R2_ACCESS_KEY_ID &&
       process.env.R2_SECRET_ACCESS_KEY &&
-      process.env.R2_BUCKET_NAME &&
-      process.env.R2_PUBLIC_URL,
+      process.env.R2_BUCKET_NAME,
   );
 }
 
@@ -57,6 +57,7 @@ function safeFileName(fileName: string): string {
 export async function uploadToR2(
   bytes: Uint8Array,
   metadata: FileMetadata,
+  universitySlug: string,
   userId: string,
 ): Promise<{ fileUrl: string; key: string }> {
   if (!isR2Configured()) {
@@ -64,8 +65,7 @@ export async function uploadToR2(
   }
 
   const bucket = process.env.R2_BUCKET_NAME!;
-  const publicUrl = process.env.R2_PUBLIC_URL!.replace(/\/$/, "");
-  const key = `${userId}/${crypto.randomUUID()}-${safeFileName(metadata.name)}`;
+  const key = `${universitySlug}/${userId}/${crypto.randomUUID()}-${safeFileName(metadata.name)}`;
   const disposition = `${metadata.type.startsWith("image/") ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(safeFileName(metadata.name))}`;
 
   await getR2Client().send(
@@ -76,53 +76,16 @@ export async function uploadToR2(
       ContentLength: bytes.byteLength,
       ContentType: metadata.type,
       ContentDisposition: disposition,
-      CacheControl: "public, max-age=31536000, immutable",
+      CacheControl: "private, no-store",
     }),
   );
 
-  return { fileUrl: `${publicUrl}/${key}`, key };
+  const protectedPath = key.split("/").map(encodeURIComponent).join("/");
+  return { fileUrl: `/api/files/${protectedPath}`, key };
 }
 
-export async function downloadFromR2(fileUrl: string): Promise<{
-  bytes: Uint8Array;
-  contentType?: string;
-}> {
-  if (!isR2Configured()) {
-    throw new Error("R2 storage is not configured.");
-  }
-
-  const publicUrl = new URL(process.env.R2_PUBLIC_URL!);
-  const sourceUrl = new URL(fileUrl);
-  if (sourceUrl.origin !== publicUrl.origin) {
-    throw new Error("Resource URL does not belong to the configured R2 bucket.");
-  }
-
-  const basePath = publicUrl.pathname.replace(/\/+$/, "");
-  if (basePath && !sourceUrl.pathname.startsWith(`${basePath}/`)) {
-    throw new Error("Resource URL is outside the configured R2 path.");
-  }
-
-  const key = decodeURIComponent(
-    sourceUrl.pathname.slice(basePath.length).replace(/^\/+/, ""),
-  );
-  if (!key || key.includes("\0")) {
-    throw new Error("Resource object key is invalid.");
-  }
-
-  const object = await getR2Client().send(
-    new GetObjectCommand({
-      Bucket: process.env.R2_BUCKET_NAME!,
-      Key: key,
-    }),
-  );
-  if (!object.Body) {
-    throw new Error("R2 resource has no body.");
-  }
-
-  return {
-    bytes: await object.Body.transformToByteArray(),
-    contentType: object.ContentType,
-  };
+export function getR2ClientForServer(): S3Client {
+  return getR2Client();
 }
 
 export async function deleteFromR2(key: string): Promise<void> {
@@ -136,4 +99,37 @@ export async function deleteFromR2(key: string): Promise<void> {
       Key: key,
     }),
   );
+}
+
+export function r2KeyFromProtectedUrl(fileUrl: string | null): string | null {
+  if (!fileUrl?.startsWith("/api/files/")) return null;
+  const encodedKey = fileUrl.slice("/api/files/".length);
+  try {
+    const key = encodedKey.split("/").map(decodeURIComponent).join("/");
+    return key && !key.includes("..") ? key : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteR2Prefix(prefix: string): Promise<void> {
+  if (!isR2Configured()) throw new Error("R2 storage is not configured.");
+  const bucket = process.env.R2_BUCKET_NAME!;
+  let continuationToken: string | undefined;
+
+  do {
+    const page = await getR2Client().send(new ListObjectsV2Command({
+      Bucket: bucket,
+      Prefix: prefix,
+      ContinuationToken: continuationToken,
+    }));
+    const objects = (page.Contents || []).flatMap((object) => object.Key ? [{ Key: object.Key }] : []);
+    if (objects.length) {
+      await getR2Client().send(new DeleteObjectsCommand({
+        Bucket: bucket,
+        Delete: { Objects: objects, Quiet: true },
+      }));
+    }
+    continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+  } while (continuationToken);
 }

@@ -8,15 +8,17 @@ brings the daily student experience into one searchable, personal campus hub.
 
 ## Audience and main job
 
-- Audience: university students; the product is institution-independent.
+- Audience: students, graduates, and staff across universities; the product is
+  institution-independent while every content query is campus-scoped.
 - Main job: answer “What matters on campus today?” and make the next action easy.
 
 ## MVP
 
 - LinkedIn OpenID Connect sign-in through Auth.js / NextAuth v5.
+- First-login onboarding with a current YÖK Atlas institution catalog.
 - Personal dashboard with today’s schedule, announcements, and activity feed.
-- Campus events and RSVP state.
-- Student communities and join state.
+- User-created campus events and RSVP state.
+- User-created student communities and join state.
 - Course resources with bookmarks and Cloudflare R2 file uploads.
 - Student profile with faculty, department, year, skills, and LinkedIn identity.
 - Responsive desktop shell and mobile bottom navigation.
@@ -30,6 +32,16 @@ brings the daily student experience into one searchable, personal campus hub.
 - Cloudflare R2 through the AWS S3-compatible SDK.
 - Tailwind CSS v4 and shadcn/ui primitives.
 - Zod validation, Vitest unit tests, route-level authorization.
+- Shared-table multi-tenancy with `universityId` authorization at every read and
+  mutation boundary; R2 objects use campus-prefixed protected paths.
+
+## Identity and verification boundary
+
+LinkedIn's self-service OpenID Connect claims include basic profile fields but
+not education history. A LinkedIn session is therefore treated as account
+authentication, not proof of student status. Campus membership starts as
+`SELF_DECLARED`; the schema reserves explicit academic-email and institution
+verification states for a later verified workflow.
 
 ## Local demo mode
 

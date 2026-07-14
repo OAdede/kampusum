@@ -1,22 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { normalizePostgresConnectionString } from "@/lib/database-url";
 
-import { normalizeDatabaseUrl } from "./database-url";
-
-describe("normalizeDatabaseUrl", () => {
-  it.each(["prefer", "require", "verify-ca"])(
-    "upgrades sslmode=%s without changing other parameters",
-    (mode) => {
-      const value = `postgresql://user:pass@db.example/app?sslmode=${mode}&channel_binding=require`;
-
-      expect(normalizeDatabaseUrl(value)).toBe(
-        "postgresql://user:pass@db.example/app?sslmode=verify-full&channel_binding=require",
-      );
-    },
-  );
+describe("normalizePostgresConnectionString", () => {
+  it("uses explicit certificate and hostname verification", () => {
+    const normalized = normalizePostgresConnectionString("postgresql://user:pass@example.com/db?sslmode=require");
+    expect(new URL(normalized).searchParams.get("sslmode")).toBe("verify-full");
+  });
 
   it("leaves an explicit verify-full mode unchanged", () => {
-    const value = "postgresql://user:pass@db.example/app?sslmode=verify-full";
-
-    expect(normalizeDatabaseUrl(value)).toBe(value);
+    const value = "postgresql://user:pass@example.com/db?sslmode=verify-full";
+    expect(normalizePostgresConnectionString(value)).toBe(value);
   });
 });

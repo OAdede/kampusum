@@ -7,6 +7,7 @@ import {
   resourceItems,
   scheduleEntries,
   type CampusEvent,
+  type CampusNotification,
   type Community,
   type FeedPost,
   type ResourceItem,
@@ -57,13 +58,28 @@ function postTone(type: string): FeedPost["tone"] {
   return "violet";
 }
 
+function campusRoleLabel(
+  campusRole: "STUDENT" | "GRADUATE" | "STAFF",
+  graduationYear: number | null,
+  membershipStatus: "SELF_DECLARED" | "ACADEMIC_EMAIL_VERIFIED" | "INSTITUTION_VERIFIED",
+): string | null {
+  const label = campusRole === "STAFF"
+    ? "Akademik / idari personel"
+    : !graduationYear
+      ? campusRole === "GRADUATE" ? "Mezun" : "Öğrenci"
+      : campusRole === "GRADUATE"
+    ? `${graduationYear} mezunu`
+    : `${graduationYear} hedef mezuniyet`;
+  return membershipStatus === "SELF_DECLARED" ? `${label} beyanı` : label;
+}
+
 export async function getFeedPageData(): Promise<{
   posts: FeedPost[];
   likedPostIds: string[];
   savedPostIds: string[];
 }> {
   const viewer = await getCurrentViewer();
-  if (!viewer || viewer.id === "demo-student" || !hasDatabaseConfig()) {
+  if (viewer?.id === "demo-student" || (viewer && !hasDatabaseConfig())) {
     const state = await getDemoState();
     return {
       posts: state.posts,
@@ -71,10 +87,24 @@ export async function getFeedPageData(): Promise<{
       savedPostIds: state.savedPostIds,
     };
   }
+  if (!viewer?.university || !viewer.onboardingCompleted) {
+    return { posts: [], likedPostIds: [], savedPostIds: [] };
+  }
 
   const prisma = getPrisma();
-  const [posts, likes, saves] = await Promise.all([
-    prisma.post.findMany({
+  const blocks = await prisma.userBlock.findMany({
+    where: { OR: [{ blockerId: viewer.id }, { blockedId: viewer.id }] },
+    select: { blockerId: true, blockedId: true },
+  });
+  const hiddenUserIds = blocks.map((block) =>
+    block.blockerId === viewer.id ? block.blockedId : block.blockerId,
+  );
+  const posts = await prisma.post.findMany({
+      where: {
+        universityId: viewer.university.id,
+        status: "ACTIVE",
+        ...(hiddenUserIds.length ? { authorId: { notIn: hiddenUserIds } } : {}),
+      },
       orderBy: { createdAt: "desc" },
       take: 50,
       select: {
@@ -87,22 +117,35 @@ export async function getFeedPageData(): Promise<{
         replyCount: true,
         createdAt: true,
         author: {
-          select: { name: true, department: true, graduationYear: true },
+          select: {
+            id: true,
+            name: true,
+            department: true,
+            graduationYear: true,
+            campusRole: true,
+            campusMembershipStatus: true,
+          },
         },
       },
-    }),
-    prisma.postLike.findMany({ where: { userId: viewer.id }, select: { postId: true } }),
-    prisma.postBookmark.findMany({ where: { userId: viewer.id }, select: { postId: true } }),
+    });
+  const postIds = posts.map((post) => post.id);
+  const [likes, saves] = await Promise.all([
+    prisma.postLike.findMany({ where: { userId: viewer.id, postId: { in: postIds } }, select: { postId: true } }),
+    prisma.postBookmark.findMany({ where: { userId: viewer.id, postId: { in: postIds } }, select: { postId: true } }),
   ]);
 
   return {
     posts: posts.map((post) => {
       const author = post.author.name || "Kampüsüm öğrencisi";
-      const role = [post.author.department, post.author.graduationYear ? `${post.author.graduationYear} mezunu` : null]
+      const role = [
+        post.author.department,
+        campusRoleLabel(post.author.campusRole, post.author.graduationYear, post.author.campusMembershipStatus),
+      ]
         .filter(Boolean)
         .join(" · ");
       return {
         id: post.id,
+        authorId: post.author.id,
         author,
         initials: initials(author) || "KÖ",
         role: role || "Öğrenci",
@@ -114,6 +157,8 @@ export async function getFeedPageData(): Promise<{
         tone: postTone(post.type),
         kind: postKind(post.type),
         imageUrl: post.imageUrl || undefined,
+        canManage: post.author.id === viewer.id,
+        membershipStatus: post.author.campusMembershipStatus,
       };
     }),
     likedPostIds: likes.map((item) => item.postId),
@@ -126,15 +171,22 @@ export async function getEventsPageData(): Promise<{
   rsvpIds: string[];
 }> {
   const viewer = await getCurrentViewer();
-  if (!viewer || viewer.id === "demo-student" || !hasDatabaseConfig()) {
+  if (viewer?.id === "demo-student" || (viewer && !hasDatabaseConfig())) {
     const state = await getDemoState();
     return { events: campusEvents, rsvpIds: state.eventRsvpIds };
+  }
+  if (!viewer?.university || !viewer.onboardingCompleted) {
+    return { events: [], rsvpIds: [] };
   }
 
   const prisma = getPrisma();
   const [events, rsvps] = await Promise.all([
     prisma.event.findMany({
-      where: { startsAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
+      where: {
+        universityId: viewer.university.id,
+        status: "ACTIVE",
+        startsAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+      },
       orderBy: { startsAt: "asc" },
       take: 50,
       include: { _count: { select: { attendees: true } } },
@@ -145,6 +197,7 @@ export async function getEventsPageData(): Promise<{
   return {
     events: events.map((event) => ({
       id: event.id,
+      createdById: event.createdById || undefined,
       day: new Intl.DateTimeFormat("tr-TR", { day: "2-digit" }).format(event.startsAt),
       month: new Intl.DateTimeFormat("tr-TR", { month: "short" })
         .format(event.startsAt)
@@ -156,8 +209,13 @@ export async function getEventsPageData(): Promise<{
       location: event.location,
       category: event.category,
       attendeeCount: event._count.attendees,
-      capacity: event.capacity || Math.max(100, event._count.attendees),
+      capacity: event.capacity,
       accent: safeAccent(event.coverColor),
+      description: event.description,
+      startsAt: event.startsAt.toISOString(),
+      endsAt: event.endsAt?.toISOString() || null,
+      cancelled: Boolean(event.cancelledAt),
+      canManage: event.createdById === viewer.id,
     })),
     rsvpIds: rsvps.map((item) => item.eventId),
   };
@@ -168,26 +226,35 @@ export async function getCommunitiesPageData(): Promise<{
   joinedIds: string[];
 }> {
   const viewer = await getCurrentViewer();
-  if (!viewer || viewer.id === "demo-student" || !hasDatabaseConfig()) {
+  if (viewer?.id === "demo-student" || (viewer && !hasDatabaseConfig())) {
     const state = await getDemoState();
     return { communities, joinedIds: state.communityIds };
+  }
+  if (!viewer?.university || !viewer.onboardingCompleted) {
+    return { communities: [], joinedIds: [] };
   }
 
   const prisma = getPrisma();
   const [items, memberships] = await Promise.all([
-    prisma.community.findMany({ orderBy: { memberCount: "desc" }, take: 100 }),
+    prisma.community.findMany({
+      where: { universityId: viewer.university.id, status: "ACTIVE" },
+      orderBy: { memberCount: "desc" },
+      take: 100,
+    }),
     prisma.communityMember.findMany({ where: { userId: viewer.id }, select: { communityId: true } }),
   ]);
 
   return {
     communities: items.map((community) => ({
       id: community.id,
+      createdById: community.createdById || undefined,
       name: community.name,
       description: community.description,
       category: community.category,
       members: community.memberCount,
       accent: safeAccent(community.coverColor),
       initials: initials(community.name),
+      canManage: community.createdById === viewer.id,
     })),
     joinedIds: memberships.map((item) => item.communityId),
   };
@@ -217,14 +284,18 @@ export async function getResourcesPageData(): Promise<{
   savedIds: string[];
 }> {
   const viewer = await getCurrentViewer();
-  if (!viewer || viewer.id === "demo-student" || !hasDatabaseConfig()) {
+  if (viewer?.id === "demo-student" || (viewer && !hasDatabaseConfig())) {
     const state = await getDemoState();
     return { resources: state.resources.length ? state.resources : resourceItems, savedIds: state.resourceBookmarkIds };
+  }
+  if (!viewer?.university || !viewer.onboardingCompleted) {
+    return { resources: [], savedIds: [] };
   }
 
   const prisma = getPrisma();
   const [items, bookmarks] = await Promise.all([
     prisma.resource.findMany({
+      where: { universityId: viewer.university.id, status: "ACTIVE" },
       orderBy: { createdAt: "desc" },
       take: 100,
       include: { owner: { select: { name: true } } },
@@ -235,6 +306,7 @@ export async function getResourcesPageData(): Promise<{
   return {
     resources: items.map((resource) => ({
       id: resource.id,
+      ownerId: resource.ownerId,
       title: resource.title,
       description: resource.description || "",
       courseCode: resource.courseCode || "GENEL",
@@ -245,6 +317,8 @@ export async function getResourcesPageData(): Promise<{
       downloads: resource.downloadCount,
       tags: resource.tags,
       url: resource.fileUrl || resource.url || undefined,
+      rawCategory: resource.category,
+      canManage: resource.ownerId === viewer.id,
     })),
     savedIds: bookmarks.map((item) => item.resourceId),
   };
@@ -252,7 +326,8 @@ export async function getResourcesPageData(): Promise<{
 
 export async function getScheduleEntries(): Promise<ScheduleEntry[]> {
   const viewer = await getCurrentViewer();
-  if (!viewer || viewer.id === "demo-student" || !hasDatabaseConfig()) return scheduleEntries;
+  if (viewer?.id === "demo-student" || (viewer && !hasDatabaseConfig())) return scheduleEntries;
+  if (!viewer?.onboardingCompleted) return [];
 
   const items = await getPrisma().scheduleItem.findMany({
     where: { userId: viewer.id, endsAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } },
@@ -276,5 +351,175 @@ export async function getScheduleEntries(): Promise<ScheduleEntry[]> {
     kind: kindLabels[item.kind] || "Ders",
     accent: (["blue", "mint", "saffron", "coral"].includes(item.accent) ? item.accent : "blue") as ScheduleEntry["accent"],
     current: index === 0,
+  }));
+}
+
+export interface CampusSearchData {
+  resources: Array<{ id: string; label: string; detail: string; href: string }>;
+  events: Array<{ id: string; label: string; detail: string; href: string }>;
+  communities: Array<{ id: string; label: string; detail: string; href: string }>;
+}
+
+export async function getCampusSearchData(): Promise<CampusSearchData> {
+  const viewer = await getCurrentViewer();
+  if (!viewer?.university || !viewer.onboardingCompleted || !hasDatabaseConfig() || viewer.id === "demo-student") {
+    if (viewer?.id === "demo-student") {
+      return {
+        resources: resourceItems.slice(0, 8).map((item) => ({ id: item.id, label: item.title, detail: `${item.courseCode} · ${item.category}`, href: "/kaynaklar" })),
+        events: campusEvents.slice(0, 8).map((item) => ({ id: item.id, label: item.title, detail: `${item.day} ${item.month} · ${item.location}`, href: "/etkinlikler" })),
+        communities: communities.slice(0, 8).map((item) => ({ id: item.id, label: item.name, detail: `${item.category} · ${item.members} üye`, href: "/topluluklar" })),
+      };
+    }
+    return { resources: [], events: [], communities: [] };
+  }
+
+  const prisma = getPrisma();
+  const [resources, events, campusCommunities] = await Promise.all([
+    prisma.resource.findMany({
+      where: { universityId: viewer.university.id, status: "ACTIVE" },
+      orderBy: { createdAt: "desc" },
+      take: 12,
+      select: { id: true, title: true, courseCode: true, category: true },
+    }),
+    prisma.event.findMany({
+      where: { universityId: viewer.university.id, status: "ACTIVE", startsAt: { gte: new Date() } },
+      orderBy: { startsAt: "asc" },
+      take: 12,
+      select: { id: true, title: true, location: true, startsAt: true },
+    }),
+    prisma.community.findMany({
+      where: { universityId: viewer.university.id, status: "ACTIVE" },
+      orderBy: { memberCount: "desc" },
+      take: 12,
+      select: { id: true, name: true, category: true, memberCount: true },
+    }),
+  ]);
+
+  return {
+    resources: resources.map((item) => ({
+      id: item.id,
+      label: item.title,
+      detail: `${item.courseCode || "GENEL"} · ${categoryLabels[item.category] || "Bağlantı"}`,
+      href: "/kaynaklar",
+    })),
+    events: events.map((item) => ({
+      id: item.id,
+      label: item.title,
+      detail: `${new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" }).format(item.startsAt)} · ${item.location}`,
+      href: "/etkinlikler",
+    })),
+    communities: campusCommunities.map((item) => ({
+      id: item.id,
+      label: item.name,
+      detail: `${item.category} · ${item.memberCount} üye`,
+      href: "/topluluklar",
+    })),
+  };
+}
+
+export async function getNotificationData(): Promise<{
+  items: CampusNotification[];
+  unreadCount: number;
+}> {
+  const viewer = await getCurrentViewer();
+  if (!viewer?.university || !viewer.onboardingCompleted || !hasDatabaseConfig() || viewer.id === "demo-student") {
+    return { items: [], unreadCount: 0 };
+  }
+
+  const prisma = getPrisma();
+  const [items, unreadCount] = await Promise.all([
+    prisma.notification.findMany({
+      where: { userId: viewer.id },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: {
+        id: true,
+        type: true,
+        title: true,
+        body: true,
+        href: true,
+        readAt: true,
+        createdAt: true,
+      },
+    }),
+    prisma.notification.count({ where: { userId: viewer.id, readAt: null } }),
+  ]);
+
+  return {
+    items: items.map((item) => ({
+      id: item.id,
+      type: item.type,
+      title: item.title,
+      body: item.body,
+      href: item.href || undefined,
+      read: Boolean(item.readAt),
+      time: relativeTime(item.createdAt),
+    })),
+    unreadCount,
+  };
+}
+
+export async function getProfileStats(): Promise<{
+  resourceCount: number;
+  communityCount: number;
+  downloadCount: number;
+  postCount: number;
+}> {
+  const viewer = await getCurrentViewer();
+  if (!viewer?.university || !viewer.onboardingCompleted || !hasDatabaseConfig() || viewer.id === "demo-student") {
+    return viewer?.id === "demo-student"
+      ? { resourceCount: 12, communityCount: 5, downloadCount: 248, postCount: 8 }
+      : { resourceCount: 0, communityCount: 0, downloadCount: 0, postCount: 0 };
+  }
+
+  const prisma = getPrisma();
+  const [resourceCount, communityCount, postCount, downloadAggregate] = await Promise.all([
+    prisma.resource.count({ where: { ownerId: viewer.id, universityId: viewer.university.id, status: "ACTIVE" } }),
+    prisma.communityMember.count({
+      where: { userId: viewer.id, community: { universityId: viewer.university.id } },
+    }),
+    prisma.post.count({ where: { authorId: viewer.id, universityId: viewer.university.id, status: "ACTIVE" } }),
+    prisma.resource.aggregate({
+      where: { ownerId: viewer.id, universityId: viewer.university.id, status: "ACTIVE" },
+      _sum: { downloadCount: true },
+    }),
+  ]);
+
+  return {
+    resourceCount,
+    communityCount,
+    postCount,
+    downloadCount: downloadAggregate._sum.downloadCount || 0,
+  };
+}
+
+export interface BlockedCampusUser {
+  id: string;
+  name: string;
+  image?: string;
+  department: string;
+}
+
+export async function getBlockedUsers(): Promise<BlockedCampusUser[]> {
+  const viewer = await getCurrentViewer();
+  if (!viewer?.university || !viewer.onboardingCompleted || !hasDatabaseConfig() || viewer.id === "demo-student") {
+    return [];
+  }
+
+  const blocks = await getPrisma().userBlock.findMany({
+    where: { blockerId: viewer.id },
+    orderBy: { createdAt: "desc" },
+    select: {
+      blocked: {
+        select: { id: true, name: true, image: true, department: true },
+      },
+    },
+  });
+
+  return blocks.map(({ blocked }) => ({
+    id: blocked.id,
+    name: blocked.name || "Kampüs kullanıcısı",
+    image: blocked.image || undefined,
+    department: blocked.department || "Bölüm bilgisi yok",
   }));
 }

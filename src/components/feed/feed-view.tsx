@@ -1,10 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { ImagePlus, Link2, Send, Sparkles, X } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { Hash, ImagePlus, Link2, Send, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { FeedPostCard } from "@/components/dashboard/feed-post-card";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useResourceUpload } from "@/hooks/use-resource-upload";
@@ -21,10 +21,19 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
   const [posts, setPosts] = useState(initialPosts);
   const [content, setContent] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [postType, setPostType] = useState<"UPDATE" | "QUESTION" | "RESOURCE">("UPDATE");
+  const [tagText, setTagText] = useState("");
   const [isPublishing, setIsPublishing] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const { upload, isUploading } = useResourceUpload();
+  const trendingTags = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const post of posts) {
+      for (const tag of post.tags) counts.set(tag, (counts.get(tag) || 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  }, [posts]);
 
   const publish = async () => {
     const trimmed = content.trim();
@@ -35,15 +44,16 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
 
     setIsPublishing(true);
     try {
+      const tags = tagText.split(/[,\s]+/).map((tag) => tag.replace(/^#/, "").trim()).filter(Boolean).slice(0, 6);
       const uploaded = imageFile ? await upload(imageFile) : null;
       const response = await fetch("/api/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           content: trimmed,
-          type: "UPDATE",
+          type: postType,
           imageUrl: uploaded?.fileUrl,
-          tags: [],
+          tags,
         }),
       });
       const payload = (await response.json()) as { error?: string; data?: Partial<FeedPost> & { id?: string } };
@@ -53,20 +63,26 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
         ? (payload.data as FeedPost)
         : {
             id: payload.data?.id || `local-${crypto.randomUUID()}`,
+            authorId: viewer.id,
             author: viewer.name,
             initials: viewer.initials,
             role: `${viewer.department} · ${viewer.year}`,
             time: "Şimdi",
             content: trimmed,
-            tags: [],
+            tags,
             likes: 0,
             replies: 0,
-            tone: "blue",
+            tone: postType === "QUESTION" ? "saffron" : postType === "RESOURCE" ? "mint" : "blue",
+            kind: postType === "QUESTION" ? "Soru" : postType === "RESOURCE" ? "Kaynak" : undefined,
             imageUrl: uploaded?.fileUrl,
+            canManage: true,
+            membershipStatus: viewer.campusMembershipStatus,
           };
 
       setPosts((current) => [post, ...current]);
       setContent("");
+      setPostType("UPDATE");
+      setTagText("");
       setImageFile(null);
       if (imageInputRef.current) imageInputRef.current.value = "";
       toast.success("Paylaşımın kampüs akışına eklendi");
@@ -87,7 +103,7 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
       <div className="min-w-0 space-y-4">
         <section className="rounded-[22px] border border-[#dfe5ef] bg-white p-4 sm:p-5">
           <div className="flex gap-3">
-            <Avatar className="size-10"><AvatarFallback className="bg-[#2457d6] text-xs font-bold text-white">{viewer.initials}</AvatarFallback></Avatar>
+            <Avatar className="size-10">{viewer.image && <AvatarImage src={viewer.image} alt="" />}<AvatarFallback className="bg-[#2457d6] text-xs font-bold text-white">{viewer.initials}</AvatarFallback></Avatar>
             <Textarea
               ref={textareaRef}
               value={content}
@@ -96,6 +112,12 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
               className="min-h-20 resize-none rounded-xl border-0 bg-[#f4f6fa] px-4 py-3 text-[13px] shadow-none focus-visible:ring-1"
             />
           </div>
+          <div className="mt-3 flex flex-wrap gap-1.5 pl-0 sm:pl-[52px]">
+            {[{ value: "UPDATE", label: "Paylaşım" }, { value: "QUESTION", label: "Soru" }, { value: "RESOURCE", label: "Kaynak önerisi" }].map((option) => (
+              <button key={option.value} type="button" onClick={() => setPostType(option.value as typeof postType)} className={`rounded-lg px-2.5 py-1 text-[9px] font-extrabold transition-colors ${postType === option.value ? "bg-[#13213c] text-white" : "bg-[#f1f4f8] text-[#63708a] hover:bg-[#e7ebf2]"}`}>{option.label}</button>
+            ))}
+          </div>
+          <label className="mt-2 flex items-center gap-2 pl-0 text-[#7b879c] sm:pl-[52px]"><Hash className="size-3.5" /><span className="sr-only">Etiketler</span><input value={tagText} onChange={(event) => setTagText(event.target.value)} maxLength={180} placeholder="Etiketler: staj, bil-312" className="min-w-0 flex-1 bg-transparent text-[10px] font-semibold outline-none placeholder:text-[#9aa5b7]" /></label>
           {imageFile && (
             <div className="mt-3 flex items-center justify-between rounded-xl bg-[#eef5ff] px-3 py-2 text-[11px] font-bold text-[#33405a]">
               <span className="truncate">{imageFile.name}</span>
@@ -111,6 +133,7 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
         </section>
 
         {posts.map((post, index) => <FeedPostCard key={post.id} post={post} imagePriority={index === 0} initialLikedPostIds={initialLikedPostIds} initialSavedPostIds={initialSavedPostIds} />)}
+        {posts.length === 0 && <section className="rounded-[22px] border border-dashed border-[#cfd7e4] bg-white/60 px-6 py-14 text-center"><Sparkles className="mx-auto size-8 text-[#9aa5b7]" /><h2 className="mt-3 font-heading text-lg font-bold text-[#33405a]">Kampüs akışı henüz boş</h2><p className="mx-auto mt-2 max-w-sm text-xs font-medium leading-5 text-[#7b879c]">Bir soru sorarak, duyuru paylaşarak veya yararlı bir kaynak önererek ilk katkıyı sen yapabilirsin.</p></section>}
       </div>
 
       <aside className="hidden space-y-4 lg:block">
@@ -122,9 +145,10 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
         <section className="rounded-[22px] border border-[#dfe5ef] bg-white p-5">
           <p className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-[#7b879c]">Gündemde</p>
           <div className="mt-4 space-y-3">
-            {["#staj", "#BIL-312", "#davraz", "#final-haftası"].map((tag, index) => (
-              <div key={tag} className="flex items-center justify-between border-b border-[#edf0f5] pb-3 last:border-0 last:pb-0"><span className="text-xs font-extrabold text-[#33405a]">{tag}</span><span className="font-mono text-[9px] text-[#8a95a7]">{84 - index * 13} gönderi</span></div>
+            {trendingTags.map(([tag, count]) => (
+              <div key={tag} className="flex items-center justify-between border-b border-[#edf0f5] pb-3 last:border-0 last:pb-0"><span className="text-xs font-extrabold text-[#33405a]">#{tag}</span><span className="font-mono text-[9px] text-[#8a95a7]">{count} gönderi</span></div>
             ))}
+            {trendingTags.length === 0 && <p className="text-[11px] font-semibold leading-5 text-[#8792a6]">Etiketli paylaşımlar geldikçe kampüs gündemi burada oluşacak.</p>}
           </div>
         </section>
       </aside>

@@ -4,11 +4,11 @@ import type { FeedPost } from "@/lib/mock-data";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { postInputSchema } from "@/lib/validators";
-import { requireApiViewer } from "@/lib/viewer";
+import { requireCampusViewer } from "@/lib/viewer";
 
 export async function POST(request: Request) {
-  const viewer = await requireApiViewer();
-  if (!viewer) return noStoreJson({ error: "Oturum gerekli." }, { status: 401 });
+  const viewer = await requireCampusViewer();
+  if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
 
   const rateLimit = checkRateLimit(`${viewer.id}:posts:create`, 10, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   try {
     if (hasDatabaseConfig() && viewer.id !== "demo-student") {
       const created = await getPrisma().post.create({
-        data: { authorId: viewer.id, ...parsed.data },
+        data: { authorId: viewer.id, universityId: viewer.university.id, ...parsed.data },
         select: { id: true, createdAt: true },
       });
       return noStoreJson({ success: true, data: created }, { status: 201 });
@@ -32,6 +32,7 @@ export async function POST(request: Request) {
         : undefined;
     const post: FeedPost = {
       id: `demo-${crypto.randomUUID()}`,
+      authorId: viewer.id,
       author: viewer.name,
       initials: viewer.initials,
       role: `${viewer.department} · ${viewer.year}`,
@@ -43,6 +44,8 @@ export async function POST(request: Request) {
       tone: parsed.data.type === "QUESTION" ? "saffron" : parsed.data.type === "RESOURCE" ? "mint" : "blue",
       kind,
       imageUrl: parsed.data.imageUrl,
+      canManage: true,
+      membershipStatus: viewer.campusMembershipStatus,
     };
     await updateDemoState((state) => state.posts.unshift(post));
     return noStoreJson({ success: true, demo: true, data: post }, { status: 201 });

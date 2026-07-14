@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { usePersistentSet } from "@/hooks/use-persistent-set";
 import type { Community } from "@/lib/mock-data";
+import { ReportButton } from "@/components/moderation/report-button";
+import { ManageCommunityActions } from "@/components/communities/manage-community-actions";
 
 const accentClasses = {
   blue: "bg-[#e8efff] text-[#2457d6]",
@@ -64,13 +66,13 @@ export function CommunitiesView({ communities, initialJoinedIds }: CommunitiesVi
               <p className="mt-4 min-h-12 text-xs font-medium leading-5 text-[#63708a]">{community.description}</p>
               <div className="mt-5 flex items-center justify-between border-t border-[#edf0f5] pt-4">
                 <span className="flex items-center gap-1.5 text-[10px] font-bold text-[#7b879c]"><UsersRound className="size-3.5" />{community.members.toLocaleString("tr-TR")} üye</span>
-                <Button variant={isJoined ? "secondary" : "outline"} size="sm" disabled={pendingId === community.id} onClick={() => void changeMembership(community.id, community.name)} className="h-8 rounded-lg px-3 text-[10px] font-extrabold">{pendingId === community.id ? <LoaderCircle className="size-3.5 animate-spin" /> : isJoined && <Check className="size-3.5" />}{isJoined ? "Katıldın" : "Katıl"}</Button>
+                <div className="flex items-center gap-1">{community.canManage ? <ManageCommunityActions community={community} /> : <ReportButton subjectType="COMMUNITY" subjectId={community.id} subjectLabel={community.name} />}<Button variant={isJoined ? "secondary" : "outline"} size="sm" disabled={pendingId === community.id || community.canManage} onClick={() => void changeMembership(community.id, community.name)} className="h-8 rounded-lg px-3 text-[11px] font-extrabold">{pendingId === community.id ? <LoaderCircle className="size-3.5 animate-spin" /> : isJoined && <Check className="size-3.5" />}{community.canManage ? "Yönetici" : isJoined ? "Katıldın" : "Katıl"}</Button></div>
               </div>
             </article>
           );
         })}
       </div>
-      {shown.length === 0 && <div className="rounded-[24px] border border-dashed border-[#cfd7e4] bg-white/60 px-6 py-16 text-center"><UsersRound className="mx-auto size-8 text-[#9aa5b7]" /><p className="mt-3 text-sm font-bold text-[#33405a]">Bu aramayla eşleşen topluluk yok.</p></div>}
+      {shown.length === 0 && <div className="rounded-[24px] border border-dashed border-[#cfd7e4] bg-white/60 px-6 py-16 text-center"><UsersRound className="mx-auto size-8 text-[#9aa5b7]" /><p className="mt-3 text-sm font-bold text-[#33405a]">{communities.length === 0 ? "Bu kampüste henüz topluluk kurulmadı" : "Bu aramayla eşleşen topluluk yok."}</p>{communities.length === 0 && <p className="mx-auto mt-2 max-w-sm text-xs font-medium leading-5 text-[#7b879c]">İlk topluluğu kurarak ortak ilgi alanındaki öğrencileri bir araya getirebilirsin.</p>}</div>}
     </div>
   );
 }

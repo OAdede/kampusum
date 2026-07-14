@@ -18,7 +18,10 @@ const storedFileUrlSchema = z
   .trim()
   .max(2048)
   .refine(
-    (value) => value.startsWith("/api/demo-files/") || value.startsWith("https://"),
+    (value) =>
+      value.startsWith("/api/demo-files/") ||
+      value.startsWith("/api/files/") ||
+      value.startsWith("https://"),
     "Dosya bağlantısı güvenli değil.",
   );
 
@@ -36,7 +39,6 @@ export const resourceInputSchema = z
     courseCode: z
       .string()
       .trim()
-      .min(2, "Ders kodu gerekli.")
       .max(24)
       .transform((value) => value.toUpperCase()),
     category: z.enum(["NOTE", "SLIDE", "EXAM", "BOOK", "LINK", "OTHER"]),
@@ -46,11 +48,65 @@ export const resourceInputSchema = z
     fileSize: z.number().int().positive().max(10 * 1024 * 1024).optional(),
     mimeType: z.string().trim().max(120).optional(),
     tags: z.array(z.string().trim().min(1).max(32)).max(6).default([]),
+    rightsConfirmed: z.literal(true),
   })
   .strict()
   .refine((data) => data.url || data.fileUrl, {
     message: "Bir dosya veya bağlantı ekleyin.",
     path: ["url"],
+  })
+  .refine(
+    (data) => ["LINK", "BOOK", "OTHER"].includes(data.category) || data.courseCode.length >= 2,
+    {
+      message: "Ders kaynağı için ders kodu gerekli.",
+      path: ["courseCode"],
+    },
+  );
+
+export const resourceUpdateSchema = z
+  .object({
+    title: z.string().trim().min(3, "Başlık en az 3 karakter olmalı.").max(120),
+    description: z.string().trim().max(600).default(""),
+    courseCode: z.string().trim().max(24).transform((value) => value.toUpperCase()),
+    category: z.enum(["NOTE", "SLIDE", "EXAM", "BOOK", "LINK", "OTHER"]),
+    url: z.union([httpUrlSchema, z.literal("")]).optional(),
+    tags: z.array(z.string().trim().min(1).max(32)).max(6).default([]),
+    rightsConfirmed: z.literal(true),
+  })
+  .strict()
+  .refine(
+    (data) => ["LINK", "BOOK", "OTHER"].includes(data.category) || data.courseCode.length >= 2,
+    { message: "Ders kaynağı için ders kodu gerekli.", path: ["courseCode"] },
+  );
+
+export const moderationInputSchema = z
+  .object({
+    reportId: entityIdSchema,
+    action: z.enum(["DISMISS", "HIDE", "REMOVE", "RESTORE", "SUSPEND"]),
+    notes: z.string().trim().max(1000).default(""),
+  })
+  .strict()
+  .refine((data) => data.action !== "SUSPEND" || data.notes.length >= 10, {
+    message: "Hesap kısıtlaması için en az 10 karakterlik gerekçe yazın.",
+    path: ["notes"],
+  });
+
+export const userModerationInputSchema = z
+  .object({
+    action: z.literal("RESTORE"),
+    notes: z.string().trim().max(1000).default(""),
+  })
+  .strict();
+
+export const notificationReadSchema = z
+  .object({
+    ids: z.array(entityIdSchema).max(50).default([]),
+    all: z.boolean().default(false),
+  })
+  .strict()
+  .refine((data) => data.all || data.ids.length > 0, {
+    message: "Okundu olarak işaretlenecek bildirimleri seçin.",
+    path: ["ids"],
   });
 
 export type ResourceInput = z.infer<typeof resourceInputSchema>;
@@ -72,10 +128,78 @@ export const replyInputSchema = z
 
 export const profileInputSchema = z
   .object({
-    headline: z.string().trim().min(3, "Kısa tanıtım gerekli.").max(120),
+    headline: z.string().trim().max(120),
+    faculty: z.string().trim().max(120).default(""),
     department: z.string().trim().min(2, "Bölüm bilgisi gerekli.").max(120),
+    graduationYear: z.number().int().min(1950).max(2100).nullable().optional(),
+    campusRole: z.enum(["STUDENT", "GRADUATE", "STAFF"]),
     portfolioUrl: z.union([httpUrlSchema, z.literal("")]).default(""),
-    bio: z.string().trim().min(10, "Hakkımda alanı en az 10 karakter olmalı.").max(1200),
+    bio: z.string().trim().max(1200),
     skills: z.array(z.string().trim().min(1).max(32)).max(12).default([]),
+  })
+  .strict();
+
+export const onboardingInputSchema = z
+  .object({
+    universityExternalId: z.number().int().positive(),
+    campusRole: z.enum(["STUDENT", "GRADUATE", "STAFF"]),
+    faculty: z.string().trim().max(120).default(""),
+    department: z.string().trim().min(2, "Bölüm veya program bilgisi gerekli.").max(120),
+    graduationYear: z.number().int().min(1950).max(2100).nullable().optional(),
+    termsAccepted: z.literal(true),
+    privacyAccepted: z.literal(true),
+  })
+  .strict();
+
+export const eventInputSchema = z
+  .object({
+    title: z.string().trim().min(3).max(120),
+    description: z.string().trim().min(10).max(1500),
+    organizer: z.string().trim().min(2).max(120),
+    category: z.string().trim().min(2).max(40),
+    location: z.string().trim().min(2).max(180),
+    startsAt: z.string().datetime({ offset: true }),
+    endsAt: z.string().datetime({ offset: true }).nullable().optional(),
+    capacity: z.number().int().min(1).max(10_000).nullable().optional(),
+    coverColor: z.enum(["blue", "mint", "saffron", "coral", "violet"]),
+    tags: z.array(z.string().trim().min(1).max(32)).max(6).default([]),
+  })
+  .strict()
+  .refine((data) => !data.endsAt || new Date(data.endsAt) > new Date(data.startsAt), {
+    message: "Bitiş zamanı başlangıçtan sonra olmalı.",
+    path: ["endsAt"],
+  });
+
+export const communityInputSchema = z
+  .object({
+    name: z.string().trim().min(3).max(100),
+    description: z.string().trim().min(10).max(800),
+    category: z.string().trim().min(2).max(40),
+    coverColor: z.enum(["blue", "mint", "saffron", "coral", "violet"]),
+  })
+  .strict();
+
+export const scheduleInputSchema = z
+  .object({
+    title: z.string().trim().min(2).max(100),
+    code: z.string().trim().max(24).default(""),
+    location: z.string().trim().min(2).max(120),
+    startsAt: z.string().datetime({ offset: true }),
+    endsAt: z.string().datetime({ offset: true }),
+    kind: z.enum(["CLASS", "LAB", "EVENT", "DEADLINE"]),
+    accent: z.enum(["blue", "mint", "saffron", "coral"]),
+  })
+  .strict()
+  .refine((data) => new Date(data.endsAt) >= new Date(data.startsAt), {
+    message: "Bitiş zamanı başlangıçtan önce olamaz.",
+    path: ["endsAt"],
+  });
+
+export const reportInputSchema = z
+  .object({
+    subjectType: z.enum(["POST", "REPLY", "RESOURCE", "EVENT", "COMMUNITY"]),
+    subjectId: entityIdSchema,
+    reason: z.enum(["SPAM", "HARASSMENT", "PRIVACY", "COPYRIGHT", "MISLEADING", "OTHER"]),
+    details: z.string().trim().max(500).default(""),
   })
   .strict();

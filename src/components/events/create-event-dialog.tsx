@@ -1,0 +1,85 @@
+"use client";
+
+import { FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
+import { CalendarPlus, LoaderCircle } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+
+const categories = ["Akademik", "Kariyer", "Teknoloji", "Sosyal", "Spor", "Sanat", "Gönüllülük"];
+
+export function CreateEventDialog() {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const startsAt = String(form.get("startsAt"));
+    const endsAt = String(form.get("endsAt") || "");
+    const capacity = String(form.get("capacity") || "");
+    setSaving(true);
+
+    try {
+      const response = await fetch("/api/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: form.get("title"),
+          description: form.get("description"),
+          organizer: form.get("organizer"),
+          category: form.get("category"),
+          location: form.get("location"),
+          startsAt: new Date(startsAt).toISOString(),
+          endsAt: endsAt ? new Date(endsAt).toISOString() : null,
+          capacity: capacity ? Number(capacity) : null,
+          coverColor: form.get("coverColor"),
+          tags: [],
+        }),
+      });
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(payload.error || "Etkinlik oluşturulamadı.");
+      setOpen(false);
+      toast.success("Etkinlik kampüs takvimine eklendi");
+      router.refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Etkinlik oluşturulamadı.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button className="rounded-xl text-xs font-extrabold" />}><CalendarPlus className="size-4" />Etkinlik ekle</DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-[24px] sm:max-w-[580px]">
+        <form onSubmit={submit}>
+          <DialogHeader><DialogTitle className="font-heading text-xl">Kampüs etkinliği oluştur</DialogTitle><DialogDescription>Öğrencilerin katılabileceği gerçek bir buluşmayı kampüs takvimine ekle.</DialogDescription></DialogHeader>
+          <div className="mt-5 grid gap-4">
+            <div className="grid gap-2"><Label htmlFor="event-title">Etkinlik adı</Label><Input id="event-title" name="title" required minLength={3} maxLength={120} placeholder="Örn. Mezunlarla kariyer sohbeti" /></div>
+            <div className="grid gap-2"><Label htmlFor="event-description">Açıklama</Label><Textarea id="event-description" name="description" required minLength={10} maxLength={1500} className="min-h-24 resize-none" placeholder="Etkinliğin içeriği, kimler için olduğu ve katılım ayrıntıları" /></div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2"><Label htmlFor="event-organizer">Düzenleyen</Label><Input id="event-organizer" name="organizer" required maxLength={120} placeholder="Topluluk veya kişi adı" /></div>
+              <div className="grid gap-2"><Label htmlFor="event-category">Kategori</Label><select id="event-category" name="category" defaultValue="Akademik" className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus:ring-2 focus:ring-ring/50">{categories.map((category) => <option key={category}>{category}</option>)}</select></div>
+            </div>
+            <div className="grid gap-2"><Label htmlFor="event-location">Konum</Label><Input id="event-location" name="location" required maxLength={180} placeholder="Kampüs, bina ve salon" /></div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2"><Label htmlFor="event-start">Başlangıç</Label><Input id="event-start" name="startsAt" type="datetime-local" required /></div>
+              <div className="grid gap-2"><Label htmlFor="event-end">Bitiş <span className="font-normal text-muted-foreground">(isteğe bağlı)</span></Label><Input id="event-end" name="endsAt" type="datetime-local" /></div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2"><Label htmlFor="event-capacity">Kontenjan <span className="font-normal text-muted-foreground">(isteğe bağlı)</span></Label><Input id="event-capacity" name="capacity" type="number" min={1} max={10000} placeholder="Sınırsız" /></div>
+              <div className="grid gap-2"><Label htmlFor="event-color">Kart rengi</Label><select id="event-color" name="coverColor" defaultValue="blue" className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus:ring-2 focus:ring-ring/50"><option value="blue">Kampüs mavisi</option><option value="mint">Nane</option><option value="saffron">Safran</option><option value="coral">Mercan</option><option value="violet">Menekşe</option></select></div>
+            </div>
+          </div>
+          <DialogFooter className="mt-6"><Button type="button" variant="ghost" onClick={() => setOpen(false)}>Vazgeç</Button><Button type="submit" disabled={saving} className="font-extrabold">{saving && <LoaderCircle className="size-4 animate-spin" />}{saving ? "Ekleniyor…" : "Etkinliği yayınla"}</Button></DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

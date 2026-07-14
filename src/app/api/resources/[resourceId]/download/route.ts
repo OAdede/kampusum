@@ -1,33 +1,16 @@
 import { noStoreJson, rateLimitedJson } from "@/lib/api";
 import { updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
-import { downloadFromR2 } from "@/lib/r2";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { entityIdSchema } from "@/lib/validators";
-import { requireApiViewer } from "@/lib/viewer";
-
-function getDownloadName(fileName: string | null, title: string): string {
-  const value = (fileName || `${title}.bin`)
-    .replace(/[\r\n"\\]/g, "")
-    .trim()
-    .slice(0, 180);
-  return value || "kaynak.bin";
-}
-
-function getAsciiFileName(fileName: string): string {
-  return fileName
-    .normalize("NFKD")
-    .replace(/[^\x20-\x7E]/g, "")
-    .replace(/["\\]/g, "")
-    .slice(0, 180) || "kaynak.bin";
-}
+import { requireCampusViewer } from "@/lib/viewer";
 
 export async function POST(
   _request: Request,
   { params }: { params: Promise<{ resourceId: string }> },
 ) {
-  const viewer = await requireApiViewer();
-  if (!viewer) return noStoreJson({ error: "Oturum gerekli." }, { status: 401 });
+  const viewer = await requireCampusViewer();
+  if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
   const resourceId = entityIdSchema.safeParse((await params).resourceId);
   if (!resourceId.success) return noStoreJson({ error: resourceId.error.issues[0]?.message }, { status: 400 });
   const rateLimit = checkRateLimit(`${viewer.id}:resources:download`, 90, 60_000);
@@ -35,51 +18,15 @@ export async function POST(
 
   try {
     if (hasDatabaseConfig() && viewer.id !== "demo-student") {
-      const prisma = getPrisma();
-      const resource = await prisma.resource.findUnique({
-        where: { id: resourceId.data },
-        select: {
-          fileUrl: true,
-          url: true,
-          fileName: true,
-          mimeType: true,
-          title: true,
-        },
+      const existing = await getPrisma().resource.findFirst({
+        where: { id: resourceId.data, universityId: viewer.university.id },
+        select: { id: true },
       });
-
-      if (!resource) {
-        return noStoreJson({ error: "Kaynak bulunamadı." }, { status: 404 });
-      }
-
-      if (resource.fileUrl) {
-        const object = await downloadFromR2(resource.fileUrl);
-        await prisma.resource.update({
-          where: { id: resourceId.data },
-          data: { downloadCount: { increment: 1 } },
-        });
-
-        const fileName = getDownloadName(resource.fileName, resource.title);
-        const bytes = object.bytes.buffer.slice(
-          object.bytes.byteOffset,
-          object.bytes.byteOffset + object.bytes.byteLength,
-        ) as ArrayBuffer;
-
-        return new Response(bytes, {
-          status: 200,
-          headers: {
-            "Cache-Control": "private, no-store, max-age=0",
-            "Content-Disposition": `attachment; filename="${getAsciiFileName(fileName)}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
-            "Content-Length": String(object.bytes.byteLength),
-            "Content-Type": object.contentType || resource.mimeType || "application/octet-stream",
-            "X-Content-Type-Options": "nosniff",
-            "X-File-Name": encodeURIComponent(fileName),
-          },
-        });
-      }
-
-      await prisma.resource.update({
-        where: { id: resourceId.data },
+      if (!existing) return noStoreJson({ error: "Kaynak bulunamadı." }, { status: 404 });
+      const resource = await getPrisma().resource.update({
+        where: { id: existing.id },
         data: { downloadCount: { increment: 1 } },
+        select: { fileUrl: true, url: true },
       });
       return noStoreJson({ success: true, data: { url: resource.fileUrl || resource.url } });
     }

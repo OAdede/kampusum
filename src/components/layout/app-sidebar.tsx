@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BellRing,
   BookOpenText,
   CalendarDays,
   ChevronRight,
   Compass,
   Home,
   Plus,
+  ShieldCheck,
   UserRound,
   UsersRound,
 } from "lucide-react";
@@ -65,6 +65,21 @@ export function AppSidebar({ viewer }: AppSidebarProps) {
           );
         })}
 
+        {viewer.systemRole !== "STUDENT" && (
+          <Link
+            href="/yonetim/moderasyon"
+            aria-current={pathname.startsWith("/yonetim/moderasyon") ? "page" : undefined}
+            className={`group mt-2 flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#83a6ff] ${
+              pathname.startsWith("/yonetim/moderasyon")
+                ? "bg-[#bfe7d5] text-[#174f39]"
+                : "text-white/65 hover:bg-white/8 hover:text-white"
+            }`}
+          >
+            <ShieldCheck className="size-[18px]" />
+            <span>Moderasyon</span>
+          </Link>
+        )}
+
         <div className="my-5 h-px bg-white/10" />
 
         <Tooltip>
@@ -93,14 +108,13 @@ export function AppSidebar({ viewer }: AppSidebarProps) {
           </Avatar>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold">{viewer.name}</p>
-            <p className="truncate text-[11px] text-white/45">{viewer.department}</p>
+            <p className="truncate text-[11px] text-white/45" title={viewer.university?.name}>{viewer.university?.name || viewer.department}</p>
           </div>
-          <BellRing className="size-4 text-white/40" />
         </div>
       </div>
 
       <p className="px-2 font-mono text-[9px] uppercase tracking-[0.16em] text-white/25">
-        Öğrenciler için · v0.1
+        {viewer.department}
       </p>
     </aside>
   );

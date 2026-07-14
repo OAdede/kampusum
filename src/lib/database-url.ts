@@ -1,5 +1,12 @@
-const LEGACY_SSL_MODE = /([?&])sslmode=(prefer|require|verify-ca)(?=(&|$))/i;
-
-export function normalizeDatabaseUrl(connectionString: string): string {
-  return connectionString.replace(LEGACY_SSL_MODE, "$1sslmode=verify-full");
+export function normalizePostgresConnectionString(connectionString: string): string {
+  try {
+    const url = new URL(connectionString);
+    const sslMode = url.searchParams.get("sslmode");
+    if (sslMode === "require" || sslMode === "prefer" || sslMode === "verify-ca") {
+      url.searchParams.set("sslmode", "verify-full");
+    }
+    return url.toString();
+  } catch {
+    return connectionString;
+  }
 }

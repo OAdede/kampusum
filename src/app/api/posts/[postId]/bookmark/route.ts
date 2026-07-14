@@ -3,11 +3,11 @@ import { updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { entityIdSchema } from "@/lib/validators";
-import { requireApiViewer } from "@/lib/viewer";
+import { requireCampusViewer } from "@/lib/viewer";
 
 async function changeBookmark(postIdValue: string, saved: boolean) {
-  const viewer = await requireApiViewer();
-  if (!viewer) return noStoreJson({ error: "Oturum gerekli." }, { status: 401 });
+  const viewer = await requireCampusViewer();
+  if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
   const postId = entityIdSchema.safeParse(postIdValue);
   if (!postId.success) return noStoreJson({ error: postId.error.issues[0]?.message }, { status: 400 });
   const rateLimit = checkRateLimit(`${viewer.id}:posts:bookmark`, 60, 60_000);
@@ -15,7 +15,10 @@ async function changeBookmark(postIdValue: string, saved: boolean) {
 
   try {
     if (hasDatabaseConfig() && viewer.id !== "demo-student") {
-      const post = await getPrisma().post.findUnique({ where: { id: postId.data }, select: { id: true } });
+      const post = await getPrisma().post.findFirst({
+        where: { id: postId.data, universityId: viewer.university.id },
+        select: { id: true },
+      });
       if (!post) return noStoreJson({ error: "Gönderi bulunamadı." }, { status: 404 });
       if (saved) {
         await getPrisma().postBookmark.upsert({
