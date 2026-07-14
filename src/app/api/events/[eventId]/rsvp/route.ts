@@ -1,4 +1,5 @@
 import { noStoreJson, rateLimitedJson } from "@/lib/api";
+import { visibleContentScopeWhere } from "@/lib/content-scope";
 import { updateDemoState } from "@/lib/demo-store";
 import { campusEvents } from "@/lib/mock-data";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
@@ -17,7 +18,13 @@ async function changeRsvp(eventIdValue: string, attending: boolean) {
   try {
     if (hasDatabaseConfig() && viewer.id !== "demo-student") {
       const event = await getPrisma().event.findFirst({
-        where: { id: eventId.data, universityId: viewer.university.id, status: "ACTIVE", cancelledAt: null },
+        where: {
+          id: eventId.data,
+          status: "ACTIVE",
+          publicationStatus: "PUBLISHED",
+          cancelledAt: null,
+          ...visibleContentScopeWhere(viewer.university.id),
+        },
         select: { id: true, startsAt: true, capacity: true, _count: { select: { attendees: true } } },
       });
       if (!event) return noStoreJson({ error: "Etkinlik bulunamadı." }, { status: 404 });

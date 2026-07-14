@@ -29,7 +29,7 @@ export async function GET(
       .slice(-100)
       .map((message) => ({
         id: message.id,
-        senderId: message.senderId,
+        senderId: message.senderId || "deleted-user",
         body: message.deletedAt ? "" : message.body,
         createdAt: message.createdAt,
         read: Boolean(message.readAt),
@@ -51,7 +51,7 @@ export async function GET(
       success: true,
       data: rows.reverse().map((message) => ({
         id: message.id,
-        senderId: message.senderId,
+        senderId: message.senderId || "deleted-user",
         body: message.status === "ACTIVE" && !message.deletedAt ? message.body : "",
         createdAt: message.createdAt.toISOString(),
         read: Boolean(message.readAt),
@@ -165,7 +165,12 @@ export async function PATCH(
     if (!access) return noStoreJson({ error: "Sohbet bulunamadı." }, { status: 404 });
     const updated = await prisma.$transaction(async (tx) => {
       const result = await tx.directMessage.updateMany({
-        where: { conversationId: access.id, senderId: { not: viewer.id }, readAt: null, status: "ACTIVE" },
+        where: {
+          conversationId: access.id,
+          OR: [{ senderId: null }, { senderId: { not: viewer.id } }],
+          readAt: null,
+          status: "ACTIVE",
+        },
         data: { readAt: new Date() },
       });
       await tx.notification.updateMany({

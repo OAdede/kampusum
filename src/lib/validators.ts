@@ -218,6 +218,40 @@ export const reportInputSchema = z
   })
   .strict();
 
+export type ReportInput = z.infer<typeof reportInputSchema>;
+
+export const eventCandidateModerationSchema = z
+  .object({
+    action: z.enum(["APPROVE", "REJECT"]),
+    rejectionReason: z.string().trim().max(1000).default(""),
+  })
+  .strict()
+  .refine((data) => data.action !== "REJECT" || data.rejectionReason.length >= 5, {
+    message: "Ret gerekçesi en az 5 karakter olmalı.",
+    path: ["rejectionReason"],
+  });
+
+export const adminEventCandidateReviewSchema = z
+  .object({
+    candidateId: entityIdSchema,
+    action: z.enum(["APPROVE", "REJECT"]),
+    rejectionReason: z.string().trim().max(1000).default(""),
+  })
+  .strict()
+  .refine((data) => data.action !== "REJECT" || data.rejectionReason.length >= 5, {
+    message: "Ret gerekçesi en az 5 karakter olmalı.",
+    path: ["rejectionReason"],
+  });
+
+export const eventSourceInputSchema = z
+  .object({
+    name: z.string().trim().min(3).max(160),
+    feedUrl: z.string().trim().url().max(2048),
+    kind: z.enum(["RSS", "ICS"]),
+    fetchIntervalMinutes: z.number().int().min(60).max(7 * 24 * 60).default(1440),
+  })
+  .strict();
+
 export const connectionRequestSchema = z
   .object({ userId: entityIdSchema })
   .strict();

@@ -6,7 +6,7 @@ Real multi-university campus platform
 
 ## Status
 
-P2/P3 social layer implemented; verification and production promotion in progress
+Hybrid campus foundation implemented locally; migration and production promotion pending
 
 ## Goals
 
@@ -63,3 +63,7 @@ P2/P3 social layer implemented; verification and production promotion in progres
   authorization, text conversations, polling-based unread/read state, message
   deletion and reporting, moderation support, privacy export, account deletion,
   and responsive desktop/mobile inboxes without a paid realtime dependency.
+- 2026-07-14: Added LOCAL/GLOBAL hybrid content scope, idempotent campus bootstrap
+  with transparent editorial starter content and official links, flexible trust
+  badges, immutable report evidence, durable account-deletion jobs, safe RSS/ICS
+  event ingestion, fingerprint deduplication, and moderator approval APIs.

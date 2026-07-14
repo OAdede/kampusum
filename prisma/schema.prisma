@@ -28,6 +28,107 @@ enum CampusMembershipStatus {
 enum AccountStatus {
   ACTIVE
   SUSPENDED
+  DELETION_PENDING
+  DELETED
+}
+
+enum ContentScope {
+  LOCAL
+  GLOBAL
+}
+
+enum VerificationType {
+  LINKEDIN_ACCOUNT
+  SELF_DECLARED_UNIVERSITY
+  ACADEMIC_EMAIL
+  COMMUNITY_MANAGER
+  OFFICIAL_ORGANIZER
+  CAMPUS_AMBASSADOR
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REVOKED
+  EXPIRED
+}
+
+enum UniversityLinkType {
+  CATALOG
+  WEBSITE
+  STUDENT_AFFAIRS
+  ACADEMIC_CALENDAR
+  LIBRARY
+  EVENTS
+  MAP
+  OTHER
+}
+
+enum UniversityBootstrapStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+enum EventOriginType {
+  USER
+  COMMUNITY
+  ADMIN
+  OFFICIAL_IMPORT
+}
+
+enum PublicationStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  REJECTED
+  ARCHIVED
+}
+
+enum EventSourceKind {
+  RSS
+  ICS
+}
+
+enum EventSourceStatus {
+  ACTIVE
+  PAUSED
+  DISABLED
+}
+
+enum EventCandidateStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  DUPLICATE
+  INVALID
+}
+
+enum AccountDeletionState {
+  DELETION_PENDING
+  PROCESSING
+  FAILED_RETRYABLE
+  COMPLETED
+  CANCELLED
+}
+
+enum AccountDeletionStep {
+  CONTENT_CLEANUP
+  FILE_CLEANUP
+  MESSAGE_ANONYMIZATION
+  FINALIZE
+}
+
+enum BackgroundJobType {
+  ACCOUNT_DELETION
+  EVENT_SOURCE_FETCH
+}
+
+enum BackgroundJobStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  DEAD_LETTER
 }
 
 enum ContentStatus {
@@ -140,6 +241,7 @@ model User {
   accountStatus           AccountStatus          @default(ACTIVE)
   suspendedAt             DateTime?
   suspensionReason        String?                @db.Text
+  deletedAt               DateTime?
   universityId            String?
   onboardingCompletedAt   DateTime?
   termsAcceptedAt         DateTime?
@@ -164,6 +266,9 @@ model User {
   eventsCreated             Event[]                    @relation("EventCreator")
   communitiesCreated        Community[]                @relation("CommunityCreator")
   reports                   ContentReport[]
+  reportsAsSubject          ContentReport[]            @relation("ReportedUser")
+  evidenceAsAuthor          ReportEvidence[]           @relation("EvidenceAuthor")
+  evidenceAsSubject         ReportEvidence[]           @relation("EvidenceSubjectUser")
   notifications             Notification[]             @relation("NotificationRecipient")
   notificationEvents        Notification[]             @relation("NotificationActor")
   blocksCreated             UserBlock[]                @relation("UserBlocker")
@@ -173,6 +278,8 @@ model User {
   messagesSent              DirectMessage[]            @relation("MessageSender")
   moderationActions         ModerationAction[]         @relation("ModerationActor")
   academicEmailVerification AcademicEmailVerification?
+  verifications             UserVerification[]
+  deletionRequest           AccountDeletionRequest?
 
   @@unique([universityId, studentNo])
   @@index([universityId])
@@ -195,15 +302,18 @@ model AcademicEmailVerification {
 }
 
 model University {
-  id         String   @id @default(cuid())
-  externalId Int?     @unique
-  name       String   @unique
-  slug       String   @unique
-  location   String?
-  source     String   @default("YÖK Atlas")
-  isActive   Boolean  @default(true)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id               String                    @id @default(cuid())
+  externalId       Int?                      @unique
+  name             String                    @unique
+  slug             String                    @unique
+  location         String?
+  source           String                    @default("YÖK Atlas")
+  isActive         Boolean                   @default(true)
+  bootstrapStatus  UniversityBootstrapStatus @default(PENDING)
+  bootstrapVersion Int                       @default(0)
+  bootstrappedAt   DateTime?
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
 
   users             User[]
   posts             Post[]
@@ -215,6 +325,9 @@ model University {
   connections       Connection[]
   conversations     Conversation[]
   moderationActions ModerationAction[]
+  links             UniversityLink[]
+  eventSources      EventSource[]
+  eventCandidates   EventCandidate[]
 
   @@index([name])
   @@map("universities")
@@ -276,6 +389,10 @@ model Post {
   id           String        @id @default(cuid())
   authorId     String
   universityId String?
+  scope        ContentScope  @default(LOCAL)
+  sourceKey    String?       @unique
+  sourceName   String?
+  sourceUrl    String?
   type         PostType      @default(UPDATE)
   content      String        @db.Text
   imageUrl     String?
@@ -286,14 +403,17 @@ model Post {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
-  author     User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  university University?    @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  author     User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  university University?      @relation(fields: [universityId], references: [id], onDelete: Cascade)
   likes      PostLike[]
   bookmarks  PostBookmark[]
   replies    PostReply[]
+  reports    ContentReport[]  @relation("ReportedPost")
+  evidence   ReportEvidence[] @relation("EvidencePost")
 
   @@index([authorId, createdAt])
   @@index([universityId, createdAt])
+  @@index([scope, createdAt])
   @@index([createdAt])
   @@map("posts")
 }
@@ -333,8 +453,10 @@ model PostReply {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
-  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
-  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  post     Post             @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author   User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  reports  ContentReport[]  @relation("ReportedReply")
+  evidence ReportEvidence[] @relation("EvidenceReply")
 
   @@index([postId, createdAt])
   @@index([authorId])
@@ -345,6 +467,9 @@ model Resource {
   id                String           @id @default(cuid())
   ownerId           String
   universityId      String?
+  scope             ContentScope     @default(LOCAL)
+  sourceKey         String?          @unique
+  sourceName        String?
   title             String
   description       String?          @db.Text
   category          ResourceCategory
@@ -361,12 +486,15 @@ model Resource {
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
 
-  owner      User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  university University? @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  owner      User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  university University?      @relation(fields: [universityId], references: [id], onDelete: Cascade)
   bookmarks  Bookmark[]
+  reports    ContentReport[]  @relation("ReportedResource")
+  evidence   ReportEvidence[] @relation("EvidenceResource")
 
   @@index([ownerId, createdAt])
   @@index([universityId, createdAt])
+  @@index([scope, createdAt])
   @@index([courseCode])
   @@map("resources")
 }
@@ -384,29 +512,44 @@ model Bookmark {
 }
 
 model Event {
-  id           String        @id @default(cuid())
-  universityId String?
-  createdById  String?
-  title        String
-  description  String        @db.Text
-  organizer    String
-  category     String
-  location     String
-  startsAt     DateTime
-  endsAt       DateTime?
-  capacity     Int?
-  coverColor   String
-  tags         String[]      @default([])
-  status       ContentStatus @default(ACTIVE)
-  cancelledAt  DateTime?
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id                String            @id @default(cuid())
+  universityId      String?
+  createdById       String?
+  scope             ContentScope      @default(LOCAL)
+  originType        EventOriginType   @default(USER)
+  publicationStatus PublicationStatus @default(PUBLISHED)
+  sourceId          String?
+  sourceCandidateId String?           @unique
+  canonicalUrl      String?
+  fingerprint       String?           @unique
+  sourcePublishedAt DateTime?
+  lastSyncedAt      DateTime?
+  title             String
+  description       String            @db.Text
+  organizer         String
+  category          String
+  location          String
+  startsAt          DateTime
+  endsAt            DateTime?
+  capacity          Int?
+  coverColor        String
+  tags              String[]          @default([])
+  status            ContentStatus     @default(ACTIVE)
+  cancelledAt       DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
 
-  university University? @relation(fields: [universityId], references: [id], onDelete: Cascade)
-  createdBy  User?       @relation("EventCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  attendees  EventRsvp[]
+  university      University?      @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  createdBy       User?            @relation("EventCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  source          EventSource?     @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  sourceCandidate EventCandidate?  @relation(fields: [sourceCandidateId], references: [id], onDelete: SetNull)
+  attendees       EventRsvp[]
+  reports         ContentReport[]  @relation("ReportedEvent")
+  evidence        ReportEvidence[] @relation("EvidenceEvent")
 
   @@index([universityId, startsAt])
+  @@index([scope, publicationStatus, startsAt])
+  @@index([sourceId, startsAt])
   @@index([createdById])
   @@index([startsAt])
   @@map("events")
@@ -440,6 +583,8 @@ model Community {
   university University?       @relation(fields: [universityId], references: [id], onDelete: Cascade)
   createdBy  User?             @relation("CommunityCreator", fields: [createdById], references: [id], onDelete: SetNull)
   members    CommunityMember[]
+  reports    ContentReport[]   @relation("ReportedCommunity")
+  evidence   ReportEvidence[]  @relation("EvidenceCommunity")
 
   @@unique([universityId, name])
   @@index([universityId, memberCount])
@@ -480,26 +625,48 @@ model ScheduleItem {
 }
 
 model ContentReport {
-  id           String            @id @default(cuid())
-  reporterId   String
-  universityId String
-  subjectType  ReportSubjectType
-  subjectId    String
-  reason       ReportReason
-  details      String?           @db.Text
-  status       ReportStatus      @default(OPEN)
-  resolution   String?           @db.Text
-  resolvedAt   DateTime?
-  createdAt    DateTime          @default(now())
-  updatedAt    DateTime          @updatedAt
+  id             String            @id @default(cuid())
+  reporterId     String?
+  universityId   String
+  subjectType    ReportSubjectType
+  subjectId      String
+  postId         String?
+  replyId        String?
+  resourceId     String?
+  eventId        String?
+  communityId    String?
+  messageId      String?
+  reportedUserId String?
+  reason         ReportReason
+  details        String?           @db.Text
+  status         ReportStatus      @default(OPEN)
+  resolution     String?           @db.Text
+  resolvedAt     DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
 
-  reporter   User               @relation(fields: [reporterId], references: [id], onDelete: Cascade)
-  university University         @relation(fields: [universityId], references: [id], onDelete: Cascade)
-  actions    ModerationAction[]
+  reporter     User?              @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+  university   University         @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  actions      ModerationAction[]
+  evidence     ReportEvidence?
+  post         Post?              @relation("ReportedPost", fields: [postId], references: [id], onDelete: SetNull)
+  reply        PostReply?         @relation("ReportedReply", fields: [replyId], references: [id], onDelete: SetNull)
+  resource     Resource?          @relation("ReportedResource", fields: [resourceId], references: [id], onDelete: SetNull)
+  event        Event?             @relation("ReportedEvent", fields: [eventId], references: [id], onDelete: SetNull)
+  community    Community?         @relation("ReportedCommunity", fields: [communityId], references: [id], onDelete: SetNull)
+  message      DirectMessage?     @relation("ReportedMessage", fields: [messageId], references: [id], onDelete: SetNull)
+  reportedUser User?              @relation("ReportedUser", fields: [reportedUserId], references: [id], onDelete: SetNull)
 
   @@unique([reporterId, subjectType, subjectId])
   @@index([universityId, status, createdAt])
   @@index([subjectType, subjectId])
+  @@index([postId])
+  @@index([replyId])
+  @@index([resourceId])
+  @@index([eventId])
+  @@index([communityId])
+  @@index([messageId])
+  @@index([reportedUserId])
   @@map("content_reports")
 }
 
@@ -549,9 +716,9 @@ model Connection {
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
 
-  university University    @relation(fields: [universityId], references: [id], onDelete: Cascade)
-  requester  User          @relation("ConnectionRequester", fields: [requesterId], references: [id], onDelete: Cascade)
-  recipient  User          @relation("ConnectionRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  university   University    @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  requester    User          @relation("ConnectionRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  recipient    User          @relation("ConnectionRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
   conversation Conversation?
 
   @@index([requesterId, status, updatedAt])
@@ -579,7 +746,7 @@ model Conversation {
 model DirectMessage {
   id             String        @id @default(cuid())
   conversationId String
-  senderId       String
+  senderId       String?
   body           String        @db.Text
   status         ContentStatus @default(ACTIVE)
   readAt         DateTime?
@@ -587,8 +754,10 @@ model DirectMessage {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
-  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  sender       User         @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  conversation Conversation     @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User?            @relation("MessageSender", fields: [senderId], references: [id], onDelete: SetNull)
+  reports      ContentReport[]  @relation("ReportedMessage")
+  evidence     ReportEvidence[] @relation("EvidenceMessage")
 
   @@index([conversationId, createdAt])
   @@index([senderId, createdAt])
@@ -615,4 +784,207 @@ model ModerationAction {
   @@index([reportId])
   @@index([subjectType, subjectId])
   @@map("moderation_actions")
+}
+
+model UserVerification {
+  id         String             @id @default(cuid())
+  userId     String
+  type       VerificationType
+  status     VerificationStatus @default(VERIFIED)
+  issuer     String             @default("KAMPUSUM")
+  metadata   Json?
+  verifiedAt DateTime?
+  expiresAt  DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type, issuer])
+  @@index([userId, status])
+  @@map("user_verifications")
+}
+
+model UniversityLink {
+  id               String             @id @default(cuid())
+  universityId     String
+  type             UniversityLinkType
+  title            String
+  url              String
+  sourceName       String
+  sourceVerifiedAt DateTime?
+  lastCheckedAt    DateTime?
+  disabledAt       DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  university University @relation(fields: [universityId], references: [id], onDelete: Cascade)
+
+  @@unique([universityId, type, url])
+  @@index([universityId, disabledAt])
+  @@map("university_links")
+}
+
+model EventSource {
+  id                   String            @id @default(cuid())
+  universityId         String
+  name                 String
+  feedUrl              String
+  kind                 EventSourceKind
+  status               EventSourceStatus @default(ACTIVE)
+  fetchIntervalMinutes Int               @default(1440)
+  nextFetchAt          DateTime          @default(now())
+  lastFetchedAt        DateTime?
+  lastSuccessAt        DateTime?
+  etag                 String?
+  lastModified         String?
+  consecutiveFailures  Int               @default(0)
+  lastError            String?           @db.Text
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  university University       @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  candidates EventCandidate[]
+  events     Event[]
+  importRuns EventImportRun[]
+
+  @@unique([universityId, feedUrl])
+  @@index([status, nextFetchAt])
+  @@map("event_sources")
+}
+
+model EventImportRun {
+  id             String    @id @default(cuid())
+  sourceId       String
+  status         String
+  fetchedCount   Int       @default(0)
+  createdCount   Int       @default(0)
+  updatedCount   Int       @default(0)
+  duplicateCount Int       @default(0)
+  invalidCount   Int       @default(0)
+  errorSummary   String?   @db.Text
+  startedAt      DateTime  @default(now())
+  completedAt    DateTime?
+
+  source EventSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@index([sourceId, startedAt])
+  @@map("event_import_runs")
+}
+
+model EventCandidate {
+  id              String               @id @default(cuid())
+  sourceId        String
+  universityId    String
+  fingerprint     String
+  externalId      String?
+  title           String
+  description     String               @db.Text
+  organizer       String
+  location        String
+  startsAt        DateTime
+  endsAt          DateTime?
+  canonicalUrl    String?
+  rawPayload      Json
+  status          EventCandidateStatus @default(PENDING_REVIEW)
+  reviewedById    String?
+  reviewedAt      DateTime?
+  rejectionReason String?              @db.Text
+  detectedAt      DateTime             @default(now())
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  source         EventSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  university     University  @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  publishedEvent Event?
+
+  @@unique([universityId, fingerprint])
+  @@index([universityId, status, startsAt])
+  @@map("event_candidates")
+}
+
+model ReportEvidence {
+  id             String            @id @default(cuid())
+  reportId       String            @unique
+  subjectType    ReportSubjectType
+  subjectId      String
+  authorId       String?
+  postId         String?
+  replyId        String?
+  resourceId     String?
+  eventId        String?
+  communityId    String?
+  messageId      String?
+  reportedUserId String?
+  schemaVersion  Int               @default(1)
+  snapshot       Json
+  context        Json
+  contentHash    String
+  capturedAt     DateTime          @default(now())
+  retentionUntil DateTime?
+
+  report       ContentReport  @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  author       User?          @relation("EvidenceAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  post         Post?          @relation("EvidencePost", fields: [postId], references: [id], onDelete: SetNull)
+  reply        PostReply?     @relation("EvidenceReply", fields: [replyId], references: [id], onDelete: SetNull)
+  resource     Resource?      @relation("EvidenceResource", fields: [resourceId], references: [id], onDelete: SetNull)
+  event        Event?         @relation("EvidenceEvent", fields: [eventId], references: [id], onDelete: SetNull)
+  community    Community?     @relation("EvidenceCommunity", fields: [communityId], references: [id], onDelete: SetNull)
+  message      DirectMessage? @relation("EvidenceMessage", fields: [messageId], references: [id], onDelete: SetNull)
+  reportedUser User?          @relation("EvidenceSubjectUser", fields: [reportedUserId], references: [id], onDelete: SetNull)
+
+  @@index([subjectType, subjectId])
+  @@index([retentionUntil])
+  @@index([authorId])
+  @@index([postId])
+  @@index([replyId])
+  @@index([resourceId])
+  @@index([eventId])
+  @@index([communityId])
+  @@index([messageId])
+  @@index([reportedUserId])
+  @@map("report_evidence")
+}
+
+model AccountDeletionRequest {
+  id             String               @id @default(cuid())
+  userId         String               @unique
+  state          AccountDeletionState @default(DELETION_PENDING)
+  currentStep    AccountDeletionStep  @default(CONTENT_CLEANUP)
+  universitySlug String?
+  requestedAt    DateTime             @default(now())
+  startedAt      DateTime?
+  completedAt    DateTime?
+  attempts       Int                  @default(0)
+  lastError      String?              @db.Text
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([state, updatedAt])
+  @@map("account_deletion_requests")
+}
+
+model BackgroundJob {
+  id             String              @id @default(cuid())
+  type           BackgroundJobType
+  status         BackgroundJobStatus @default(PENDING)
+  idempotencyKey String              @unique
+  payload        Json
+  result         Json?
+  runAt          DateTime            @default(now())
+  attempts       Int                 @default(0)
+  maxAttempts    Int                 @default(5)
+  lockedAt       DateTime?
+  leaseUntil     DateTime?
+  lastError      String?             @db.Text
+  completedAt    DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([status, runAt])
+  @@index([type, status, runAt])
+  @@map("background_jobs")
 }

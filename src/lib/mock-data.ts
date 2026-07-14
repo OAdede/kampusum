@@ -17,7 +17,7 @@ export interface Viewer {
   campusRole: "STUDENT" | "GRADUATE" | "STAFF";
   campusMembershipStatus: "SELF_DECLARED" | "ACADEMIC_EMAIL_VERIFIED" | "INSTITUTION_VERIFIED";
   systemRole: "STUDENT" | "MODERATOR" | "ADMIN";
-  accountStatus: "ACTIVE" | "SUSPENDED";
+  accountStatus: "ACTIVE" | "SUSPENDED" | "DELETION_PENDING" | "DELETED";
   suspensionReason?: string | null;
   onboardingCompleted: boolean;
   linkedInConnected: boolean;

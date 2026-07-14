@@ -1,4 +1,5 @@
 import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { visibleContentScopeWhere } from "@/lib/content-scope";
 import { getDemoState, updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -16,7 +17,11 @@ export async function GET(
 
   if (hasDatabaseConfig() && viewer.id !== "demo-student") {
     const post = await getPrisma().post.findFirst({
-      where: { id: postId.data, universityId: viewer.university.id, status: "ACTIVE" },
+      where: {
+        id: postId.data,
+        status: "ACTIVE",
+        ...visibleContentScopeWhere(viewer.university.id),
+      },
       select: { id: true },
     });
     if (!post) return noStoreJson({ error: "Gönderi bulunamadı." }, { status: 404 });
@@ -89,8 +94,12 @@ export async function POST(
   try {
     if (hasDatabaseConfig() && viewer.id !== "demo-student") {
       const post = await getPrisma().post.findFirst({
-        where: { id: postId.data, universityId: viewer.university.id, status: "ACTIVE" },
-        select: { id: true, authorId: true },
+        where: {
+          id: postId.data,
+          status: "ACTIVE",
+          ...visibleContentScopeWhere(viewer.university.id),
+        },
+        select: { id: true, authorId: true, scope: true },
       });
       if (!post) return noStoreJson({ error: "Gönderi bulunamadı." }, { status: 404 });
       if (post.authorId !== viewer.id) {
@@ -111,7 +120,7 @@ export async function POST(
           select: { id: true, createdAt: true },
         });
         await tx.post.update({ where: { id: postId.data }, data: { replyCount: { increment: 1 } } });
-        if (post.authorId !== viewer.id) {
+        if (post.authorId !== viewer.id && post.scope === "LOCAL") {
           await tx.notification.create({
             data: {
               userId: post.authorId,

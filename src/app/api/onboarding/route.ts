@@ -3,6 +3,7 @@ import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/policies";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { bootstrapUniversity } from "@/lib/university-bootstrap";
 import { universityDetails } from "@/lib/universities";
 import { onboardingInputSchema } from "@/lib/validators";
 import { requireApiViewer } from "@/lib/viewer";
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
           location: university.location,
           isActive: true,
         },
-        select: { id: true, name: true, slug: true, location: true },
+        select: { id: true, externalId: true, name: true, slug: true, location: true },
       });
 
       const user = await tx.user.update({
@@ -69,7 +70,49 @@ export async function POST(request: Request) {
           where: { ownerId: user.id, universityId: null },
           data: { universityId: campus.id },
         }),
+        tx.userVerification.upsert({
+          where: {
+            userId_type_issuer: {
+              userId: user.id,
+              type: "LINKEDIN_ACCOUNT",
+              issuer: "LINKEDIN",
+            },
+          },
+          create: {
+            userId: user.id,
+            type: "LINKEDIN_ACCOUNT",
+            issuer: "LINKEDIN",
+            status: "VERIFIED",
+            verifiedAt: now,
+          },
+          update: { status: "VERIFIED", verifiedAt: now, revokedAt: null },
+        }),
+        tx.userVerification.upsert({
+          where: {
+            userId_type_issuer: {
+              userId: user.id,
+              type: "SELF_DECLARED_UNIVERSITY",
+              issuer: "KAMPUSUM",
+            },
+          },
+          create: {
+            userId: user.id,
+            type: "SELF_DECLARED_UNIVERSITY",
+            issuer: "KAMPUSUM",
+            status: "VERIFIED",
+            verifiedAt: now,
+            metadata: { universityId: campus.id, externalId: campus.externalId },
+          },
+          update: {
+            status: "VERIFIED",
+            verifiedAt: now,
+            revokedAt: null,
+            metadata: { universityId: campus.id, externalId: campus.externalId },
+          },
+        }),
       ]);
+
+      await bootstrapUniversity(tx, campus);
 
       return campus;
     });

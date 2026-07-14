@@ -1,4 +1,5 @@
 import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { visibleContentScopeWhere } from "@/lib/content-scope";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { entityIdSchema, replyInputSchema } from "@/lib/validators";
@@ -34,7 +35,10 @@ export async function PATCH(
         id: ids.replyId.data,
         postId: ids.postId.data,
         status: "ACTIVE",
-        post: { universityId: viewer.university.id, status: "ACTIVE" },
+        post: {
+          status: "ACTIVE",
+          ...visibleContentScopeWhere(viewer.university.id),
+        },
       },
       select: { authorId: true },
     });
@@ -71,12 +75,13 @@ export async function DELETE(
         id: ids.replyId.data,
         postId: ids.postId.data,
         status: "ACTIVE",
-        post: { universityId: viewer.university.id },
+        post: visibleContentScopeWhere(viewer.university.id),
       },
-      select: { authorId: true },
+      select: { authorId: true, post: { select: { scope: true } } },
     });
     if (!reply) return noStoreJson({ error: "Yanıt bulunamadı." }, { status: 404 });
-    const isModerator = viewer.systemRole !== "STUDENT";
+    const isModerator = viewer.systemRole === "ADMIN" ||
+      (viewer.systemRole === "MODERATOR" && reply.post.scope === "LOCAL");
     if (reply.authorId !== viewer.id && !isModerator) return noStoreJson({ error: "Bu yanıtı kaldıramazsın." }, { status: 403 });
 
     const replyId = ids.replyId.data;

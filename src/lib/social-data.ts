@@ -204,6 +204,8 @@ export async function getMessageHub(selectedConversationId?: string): Promise<Me
         connection: {
           status: "ACCEPTED",
           OR: [{ requesterId: viewer.id }, { recipientId: viewer.id }],
+          requester: { accountStatus: "ACTIVE" },
+          recipient: { accountStatus: "ACTIVE" },
         },
       },
       orderBy: { lastMessageAt: "desc" },
@@ -240,7 +242,7 @@ export async function getMessageHub(selectedConversationId?: string): Promise<Me
     ? await prisma.directMessage.findMany({
         where: {
           conversationId: { in: conversationIds },
-          senderId: { not: viewer.id },
+          OR: [{ senderId: null }, { senderId: { not: viewer.id } }],
           readAt: null,
           status: "ACTIVE",
         },
@@ -272,7 +274,7 @@ export async function getMessageHub(selectedConversationId?: string): Promise<Me
     : [];
   const messages: DirectMessageItem[] = messageRows.reverse().map((message) => ({
     id: message.id,
-    senderId: message.senderId,
+    senderId: message.senderId || "deleted-user",
     body: message.status === "ACTIVE" && !message.deletedAt ? message.body : "",
     createdAt: message.createdAt.toISOString(),
     read: Boolean(message.readAt),
@@ -292,12 +294,17 @@ export async function getUnreadMessageCount(viewerOverride?: Viewer): Promise<nu
   }
   return getPrisma().directMessage.count({
     where: {
-      senderId: { not: viewer.id },
+      OR: [{ senderId: null }, { senderId: { not: viewer.id } }],
       readAt: null,
       status: "ACTIVE",
       conversation: {
         universityId: viewer.university.id,
-        connection: { status: "ACCEPTED", OR: [{ requesterId: viewer.id }, { recipientId: viewer.id }] },
+        connection: {
+          status: "ACCEPTED",
+          OR: [{ requesterId: viewer.id }, { recipientId: viewer.id }],
+          requester: { accountStatus: "ACTIVE" },
+          recipient: { accountStatus: "ACTIVE" },
+        },
       },
     },
   });

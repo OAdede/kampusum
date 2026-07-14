@@ -5,10 +5,12 @@ import { getDemoState } from "@/lib/demo-store";
 import type { Viewer } from "@/lib/mock-data";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 
-export type CampusViewer = Viewer & {
+export type OnboardedViewer = Viewer & {
   onboardingCompleted: true;
   university: NonNullable<Viewer["university"]>;
 };
+
+export type CampusViewer = OnboardedViewer;
 
 function initials(name: string): string {
   return name
@@ -93,7 +95,13 @@ export async function requireApiViewer(): Promise<Viewer | null> {
 }
 
 export async function requireCampusViewer(): Promise<CampusViewer | null> {
+  const viewer = await requireOnboardedViewer();
+  if (!viewer || viewer.accountStatus !== "ACTIVE") return null;
+  return viewer;
+}
+
+export async function requireOnboardedViewer(): Promise<OnboardedViewer | null> {
   const viewer = await getCurrentViewer();
-  if (!viewer?.onboardingCompleted || !viewer.university || viewer.accountStatus !== "ACTIVE") return null;
-  return viewer as CampusViewer;
+  if (!viewer?.onboardingCompleted || !viewer.university) return null;
+  return viewer as OnboardedViewer;
 }
