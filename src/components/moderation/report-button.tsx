@@ -9,9 +9,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 interface ReportButtonProps {
-  subjectType: "POST" | "REPLY" | "RESOURCE" | "EVENT" | "COMMUNITY";
+  subjectType: "POST" | "REPLY" | "RESOURCE" | "EVENT" | "COMMUNITY" | "USER";
   subjectId: string;
   subjectLabel: string;
+  showLabel?: boolean;
 }
 
 const reasons = [
@@ -23,7 +24,7 @@ const reasons = [
   ["OTHER", "Diğer"],
 ] as const;
 
-export function ReportButton({ subjectType, subjectId, subjectLabel }: ReportButtonProps) {
+export function ReportButton({ subjectType, subjectId, subjectLabel, showLabel = false }: ReportButtonProps) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -50,10 +51,10 @@ export function ReportButton({ subjectType, subjectId, subjectLabel }: ReportBut
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button type="button" variant="ghost" size="icon-sm" className="size-8 rounded-lg text-[#8a95a7] hover:bg-[#ffe9e5] hover:text-[#a34d45]" />}><Flag className="size-3.5" /><span className="sr-only">İçeriği bildir</span></DialogTrigger>
+      <DialogTrigger render={<Button type="button" variant={showLabel ? "outline" : "ghost"} size={showLabel ? "default" : "icon-sm"} className={showLabel ? "rounded-xl border-[#dfe5ef] bg-white font-extrabold text-[#63708a] shadow-none hover:bg-[#f5f7fb]" : "size-8 rounded-lg text-[#8a95a7] hover:bg-[#ffe9e5] hover:text-[#a34d45]"} />}><Flag className="size-3.5" />{showLabel ? "Profili bildir" : <span className="sr-only">{subjectType === "USER" ? "Profili bildir" : "İçeriği bildir"}</span>}</DialogTrigger>
       <DialogContent className="rounded-[24px] sm:max-w-[480px]">
         <form onSubmit={submit}>
-          <DialogHeader><DialogTitle className="font-heading text-xl">İçeriği bildir</DialogTitle><DialogDescription>“{subjectLabel}” için en uygun nedeni seç. Bildirimin içerik sahibine gösterilmez.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle className="font-heading text-xl">{subjectType === "USER" ? "Profili bildir" : "İçeriği bildir"}</DialogTitle><DialogDescription>“{subjectLabel}” için en uygun nedeni seç. Bildirimin ilgili kullanıcıya gösterilmez.</DialogDescription></DialogHeader>
           <div className="mt-5 grid gap-4">
             <div className="grid gap-2"><Label htmlFor={`reason-${subjectType}-${subjectId}`}>Neden</Label><select id={`reason-${subjectType}-${subjectId}`} name="reason" defaultValue="SPAM" className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus:ring-2 focus:ring-ring/50">{reasons.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
             <div className="grid gap-2"><Label htmlFor={`details-${subjectType}-${subjectId}`}>Açıklama <span className="font-normal text-muted-foreground">(isteğe bağlı)</span></Label><Textarea id={`details-${subjectType}-${subjectId}`} name="details" maxLength={500} className="min-h-24 resize-none" placeholder="İncelemeye yardımcı olacak kısa bilgi" /></div>

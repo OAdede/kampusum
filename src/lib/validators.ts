@@ -211,7 +211,7 @@ export const scheduleInputSchema = z
 
 export const reportInputSchema = z
   .object({
-    subjectType: z.enum(["POST", "REPLY", "RESOURCE", "EVENT", "COMMUNITY"]),
+    subjectType: z.enum(["POST", "REPLY", "RESOURCE", "EVENT", "COMMUNITY", "USER"]),
     subjectId: entityIdSchema,
     reason: z.enum(["SPAM", "HARASSMENT", "PRIVACY", "COPYRIGHT", "MISLEADING", "OTHER"]),
     details: z.string().trim().max(500).default(""),

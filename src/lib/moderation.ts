@@ -28,52 +28,51 @@ export async function getModerationQueue(viewer: CampusViewer): Promise<Moderati
 
   return Promise.all(reports.map(async (report) => {
     const where = { id: report.subjectId, universityId: viewer.university.id };
-    const subject = report.subjectType === "POST"
-      ? await prisma.post.findFirst({ where, select: { content: true, author: { select: { id: true, name: true, role: true } } } })
-      : report.subjectType === "REPLY"
-        ? await prisma.postReply.findFirst({
-            where: { id: report.subjectId, post: { universityId: viewer.university.id } },
-            select: { content: true, author: { select: { id: true, name: true, role: true } } },
-          })
-        : report.subjectType === "RESOURCE"
-          ? await prisma.resource.findFirst({ where, select: { title: true, description: true, owner: { select: { id: true, name: true, role: true } } } })
-          : report.subjectType === "EVENT"
-            ? await prisma.event.findFirst({ where, select: { title: true, description: true, createdBy: { select: { id: true, name: true, role: true } } } })
-            : await prisma.community.findFirst({ where, select: { name: true, description: true, createdBy: { select: { id: true, name: true, role: true } } } });
-
-    const label = subject && "content" in subject
-      ? report.subjectType === "REPLY" ? "Yanıt" : "Gönderi"
-      : subject && "title" in subject
-        ? subject.title
-        : subject && "name" in subject
-          ? subject.name
-          : "İçerik artık bulunmuyor";
-    const preview = subject && "content" in subject
-      ? subject.content
-      : subject && "description" in subject
-        ? subject.description || "Açıklama yok."
-        : "İçerik yayından kaldırılmış olabilir.";
-    const owner = subject
-      ? "author" in subject
-        ? subject.author
-        : "owner" in subject
-          ? subject.owner
-          : subject.createdBy
-      : null;
+    type SubjectOwner = { id: string; name: string | null; role: "STUDENT" | "MODERATOR" | "ADMIN" };
+    let subject: { label: string; preview: string; owner: SubjectOwner } | null = null;
+    if (report.subjectType === "POST") {
+      const value = await prisma.post.findFirst({ where, select: { content: true, author: { select: { id: true, name: true, role: true } } } });
+      if (value) subject = { label: "Gönderi", preview: value.content, owner: value.author };
+    } else if (report.subjectType === "REPLY") {
+      const value = await prisma.postReply.findFirst({
+        where: { id: report.subjectId, post: { universityId: viewer.university.id } },
+        select: { content: true, author: { select: { id: true, name: true, role: true } } },
+      });
+      if (value) subject = { label: "Yanıt", preview: value.content, owner: value.author };
+    } else if (report.subjectType === "RESOURCE") {
+      const value = await prisma.resource.findFirst({ where, select: { title: true, description: true, owner: { select: { id: true, name: true, role: true } } } });
+      if (value) subject = { label: value.title, preview: value.description || "Açıklama yok.", owner: value.owner };
+    } else if (report.subjectType === "EVENT") {
+      const value = await prisma.event.findFirst({ where, select: { title: true, description: true, createdBy: { select: { id: true, name: true, role: true } } } });
+      if (value?.createdBy) subject = { label: value.title, preview: value.description || "Açıklama yok.", owner: value.createdBy };
+    } else if (report.subjectType === "COMMUNITY") {
+      const value = await prisma.community.findFirst({ where, select: { name: true, description: true, createdBy: { select: { id: true, name: true, role: true } } } });
+      if (value?.createdBy) subject = { label: value.name, preview: value.description || "Açıklama yok.", owner: value.createdBy };
+    } else {
+      const value = await prisma.user.findFirst({
+        where: { id: report.subjectId, universityId: viewer.university.id },
+        select: { id: true, name: true, headline: true, bio: true, role: true },
+      });
+      if (value) subject = {
+        label: `Profil · ${value.name || "Kampüs kullanıcısı"}`,
+        preview: value.bio || value.headline || "Profil açıklaması eklenmemiş.",
+        owner: { id: value.id, name: value.name, role: value.role },
+      };
+    }
 
     return {
       id: report.id,
       subjectType: report.subjectType as ModerationQueueItem["subjectType"],
       subjectId: report.subjectId,
-      subjectLabel: label,
-      subjectPreview: truncate(preview),
+      subjectLabel: subject?.label || (report.subjectType === "USER" ? "Profil artık bulunmuyor" : "İçerik artık bulunmuyor"),
+      subjectPreview: truncate(subject?.preview || (report.subjectType === "USER" ? "Profil erişilebilir olmayabilir." : "İçerik yayından kaldırılmış olabilir.")),
       reason: report.reason,
       details: report.details || "Ek açıklama yok.",
       reporter: report.reporter.name || report.reporter.email || "Kampüs kullanıcısı",
       createdAt: report.createdAt.toISOString(),
-      subjectOwnerId: owner?.id,
-      subjectOwnerName: owner?.name || undefined,
-      subjectOwnerRole: owner?.role,
+      subjectOwnerId: subject?.owner.id,
+      subjectOwnerName: subject?.owner.name || undefined,
+      subjectOwnerRole: subject?.owner.role,
     };
   }));
 }

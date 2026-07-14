@@ -141,6 +141,7 @@ export function Topbar({ viewer, dateLabel, searchData, notificationData }: Topb
                 <p className="mt-1 text-sm text-white/60">{viewer.department}</p>
               </div>
               <nav className="mt-4 grid gap-2" aria-label="Hızlı bağlantılar">
+                <Link href="/ogrenciler" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Öğrencileri keşfet</Link>
                 <Link href="/etkinlikler" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Etkinlikleri keşfet</Link>
                 <Link href="/kaynaklar" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Ders kaynaklarını aç</Link>
                 <Link href="/profil" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Profilime git</Link>

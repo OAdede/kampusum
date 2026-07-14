@@ -6,6 +6,7 @@ import {
   onboardingInputSchema,
   postInputSchema,
   profileInputSchema,
+  reportInputSchema,
   resourceInputSchema,
 } from "@/lib/validators";
 
@@ -102,6 +103,10 @@ describe("mutation schemas", () => {
   it("requires a meaningful reason when suspending an account", () => {
     expect(moderationInputSchema.safeParse({ reportId: "report-1", action: "SUSPEND", notes: "spam" }).success).toBe(false);
     expect(moderationInputSchema.safeParse({ reportId: "report-1", action: "SUSPEND", notes: "Tekrarlanan kimlik avı bağlantıları." }).success).toBe(true);
+  });
+
+  it("accepts campus user profile reports", () => {
+    expect(reportInputSchema.safeParse({ subjectType: "USER", subjectId: "user-1", reason: "HARASSMENT", details: "" }).success).toBe(true);
   });
 
   it("requires notification ids unless all notifications are selected", () => {

@@ -17,23 +17,39 @@ export async function POST(request: Request) {
 
   const prisma = getPrisma();
   const where = { id: parsed.data.subjectId, universityId: viewer.university.id, status: "ACTIVE" as const };
-  const exists = parsed.data.subjectType === "POST"
-    ? await prisma.post.findFirst({ where, select: { id: true } })
-    : parsed.data.subjectType === "REPLY"
-      ? await prisma.postReply.findFirst({
-          where: {
-            id: parsed.data.subjectId,
-            status: "ACTIVE",
-            post: { universityId: viewer.university.id, status: "ACTIVE" },
-          },
-          select: { id: true },
-        })
-      : parsed.data.subjectType === "RESOURCE"
-        ? await prisma.resource.findFirst({ where, select: { id: true } })
-        : parsed.data.subjectType === "EVENT"
-          ? await prisma.event.findFirst({ where, select: { id: true } })
-          : await prisma.community.findFirst({ where, select: { id: true } });
-  if (!exists) return noStoreJson({ error: "Bildirilecek içerik bulunamadı." }, { status: 404 });
+  let exists: { id: string } | null = null;
+  if (parsed.data.subjectType === "POST") {
+    exists = await prisma.post.findFirst({ where, select: { id: true } });
+  } else if (parsed.data.subjectType === "REPLY") {
+    exists = await prisma.postReply.findFirst({
+      where: {
+        id: parsed.data.subjectId,
+        status: "ACTIVE",
+        post: { universityId: viewer.university.id, status: "ACTIVE" },
+      },
+      select: { id: true },
+    });
+  } else if (parsed.data.subjectType === "RESOURCE") {
+    exists = await prisma.resource.findFirst({ where, select: { id: true } });
+  } else if (parsed.data.subjectType === "EVENT") {
+    exists = await prisma.event.findFirst({ where, select: { id: true } });
+  } else if (parsed.data.subjectType === "COMMUNITY") {
+    exists = await prisma.community.findFirst({ where, select: { id: true } });
+  } else {
+    if (parsed.data.subjectId === viewer.id) {
+      return noStoreJson({ error: "Kendi profilini bildiremezsin." }, { status: 400 });
+    }
+    exists = await prisma.user.findFirst({
+      where: {
+        id: parsed.data.subjectId,
+        universityId: viewer.university.id,
+        accountStatus: "ACTIVE",
+        onboardingCompletedAt: { not: null },
+      },
+      select: { id: true },
+    });
+  }
+  if (!exists) return noStoreJson({ error: parsed.data.subjectType === "USER" ? "Bildirilecek profil bulunamadı." : "Bildirilecek içerik bulunamadı." }, { status: 404 });
 
   const existingReport = await prisma.contentReport.findFirst({
     where: {

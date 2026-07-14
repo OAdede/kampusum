@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { Bookmark, CheckCircle2, Heart, LoaderCircle, MessageCircle, MoreHorizontal, Pencil, Send, Trash2, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -64,6 +65,7 @@ export function FeedPostCard({ post, compact = false, initialLikedPostIds = [], 
   const [pendingAction, setPendingAction] = useState<"like" | "save" | "reply" | "manage" | null>(null);
   const isLiked = liked.has(post.id);
   const isSaved = saved.has(post.id);
+  const authorHref = post.authorId ? (post.canManage ? "/profil" : `/ogrenciler/${encodeURIComponent(post.authorId)}`) : null;
 
   const loadReplies = async (force = false) => {
     if (repliesLoaded && !force) return;
@@ -254,12 +256,10 @@ export function FeedPostCard({ post, compact = false, initialLikedPostIds = [], 
     <>
     <article id={post.id} className="scroll-mt-24 rounded-[22px] border border-[#dfe5ef] bg-white p-4 shadow-[0_10px_35px_rgba(38,55,88,.045)] sm:p-5">
       <header className="flex items-start gap-3">
-        <Avatar className="size-10 border border-[#dfe5ef]">
-          <AvatarFallback className={`${toneClasses[post.tone]} text-[11px] font-extrabold`}>{post.initials}</AvatarFallback>
-        </Avatar>
+        {authorHref ? <Link href={authorHref} aria-label={`${post.author} profilini aç`} className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2457d6]"><Avatar className="size-10 border border-[#dfe5ef]"><AvatarFallback className={`${toneClasses[post.tone]} text-[11px] font-extrabold`}>{post.initials}</AvatarFallback></Avatar></Link> : <Avatar className="size-10 border border-[#dfe5ef]"><AvatarFallback className={`${toneClasses[post.tone]} text-[11px] font-extrabold`}>{post.initials}</AvatarFallback></Avatar>}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 className="truncate text-[13px] font-extrabold text-[#13213c]">{post.author}</h2>
+            {authorHref ? <Link href={authorHref} className="truncate rounded text-[13px] font-extrabold text-[#13213c] hover:text-[#2457d6] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2457d6]">{post.author}</Link> : <h2 className="truncate text-[13px] font-extrabold text-[#13213c]">{post.author}</h2>}
             {displayPost.kind && <Badge variant="secondary" className="h-5 rounded-md px-1.5 text-[10px] font-extrabold">{displayPost.kind}</Badge>}
             {post.membershipStatus !== "SELF_DECLARED" && <span title={post.membershipStatus === "ACADEMIC_EMAIL_VERIFIED" ? "Akademik e-posta doğrulandı" : "Kampüs üyeliği kurum tarafından doğrulandı"}><CheckCircle2 className="size-4 fill-[#2457d6] text-white" /><span className="sr-only">{post.membershipStatus === "ACADEMIC_EMAIL_VERIFIED" ? "Akademik e-posta doğrulandı" : "Kampüs üyeliği doğrulandı"}</span></span>}
           </div>
@@ -304,7 +304,7 @@ export function FeedPostCard({ post, compact = false, initialLikedPostIds = [], 
       {replyOpen && (
         <div className="mt-3 space-y-2 rounded-xl bg-[#f5f7fb] p-2">
           {repliesLoading && <div className="flex items-center justify-center gap-2 py-4 text-[10px] font-bold text-[#7b879c]"><LoaderCircle className="size-3.5 animate-spin" />Yanıtlar yükleniyor</div>}
-          {!repliesLoading && replies.map((item) => <div key={item.id} className="flex gap-2 rounded-lg bg-white p-2.5"><Avatar className="size-7">{item.image && <AvatarImage src={item.image} alt="" />}<AvatarFallback className="bg-[#e8efff] text-[9px] font-bold text-[#2457d6]">{item.author.split(" ").slice(0, 2).map((part) => part[0]).join("")}</AvatarFallback></Avatar><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-2"><p className="text-[11px] font-extrabold text-[#33405a]">{item.author} <span className="font-semibold text-[#9aa5b7]">· {item.department}</span></p><div className="flex shrink-0 items-center">{!item.canManage && <ReportButton subjectType="REPLY" subjectId={item.id} subjectLabel={item.content.slice(0, 80)} />}{item.canManage && <><Button type="button" variant="ghost" size="icon-sm" disabled={pendingAction === "manage"} onClick={() => setEditingReply({ id: item.id, content: item.content })} className="size-7 text-[#63708a]"><Pencil className="size-3.5" /><span className="sr-only">Yanıtı düzenle</span></Button><Button type="button" variant="ghost" size="icon-sm" disabled={pendingAction === "manage"} onClick={() => void deleteReply(item.id)} className="size-7 text-[#a34d45]"><Trash2 className="size-3.5" /><span className="sr-only">Yanıtı kaldır</span></Button></>}</div></div><p className="mt-1 text-[12px] font-medium leading-5 text-[#536078]">{item.content}</p></div></div>)}
+          {!repliesLoading && replies.map((item) => { const replyAuthorHref = item.authorId ? (item.canManage ? "/profil" : `/ogrenciler/${encodeURIComponent(item.authorId)}`) : null; return <div key={item.id} className="flex gap-2 rounded-lg bg-white p-2.5"><Avatar className="size-7">{item.image && <AvatarImage src={item.image} alt="" />}<AvatarFallback className="bg-[#e8efff] text-[9px] font-bold text-[#2457d6]">{item.author.split(" ").slice(0, 2).map((part) => part[0]).join("")}</AvatarFallback></Avatar><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-2"><p className="text-[11px] font-extrabold text-[#33405a]">{replyAuthorHref ? <Link href={replyAuthorHref} className="hover:text-[#2457d6] hover:underline">{item.author}</Link> : item.author} <span className="font-semibold text-[#9aa5b7]">· {item.department}</span></p><div className="flex shrink-0 items-center">{!item.canManage && <ReportButton subjectType="REPLY" subjectId={item.id} subjectLabel={item.content.slice(0, 80)} />}{item.canManage && <><Button type="button" variant="ghost" size="icon-sm" disabled={pendingAction === "manage"} onClick={() => setEditingReply({ id: item.id, content: item.content })} className="size-7 text-[#63708a]"><Pencil className="size-3.5" /><span className="sr-only">Yanıtı düzenle</span></Button><Button type="button" variant="ghost" size="icon-sm" disabled={pendingAction === "manage"} onClick={() => void deleteReply(item.id)} className="size-7 text-[#a34d45]"><Trash2 className="size-3.5" /><span className="sr-only">Yanıtı kaldır</span></Button></>}</div></div><p className="mt-1 text-[12px] font-medium leading-5 text-[#536078]">{item.content}</p></div></div>; })}
           {!repliesLoading && repliesLoaded && replies.length === 0 && <p className="py-3 text-center text-[10px] font-semibold text-[#8a95a7]">Henüz yanıt yok. İlk yanıtı sen yazabilirsin.</p>}
           <div className="flex gap-2 border-t border-[#e5eaf2] pt-2">
             <input value={reply} onChange={(event) => setReply(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void sendReply(); }} className="min-w-0 flex-1 bg-transparent px-2 text-xs outline-none placeholder:text-[#929cad]" placeholder="Yanıtını yaz…" aria-label="Yanıt" />
