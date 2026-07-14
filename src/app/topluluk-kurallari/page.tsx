@@ -12,6 +12,7 @@ const rules = [
   ["Kişisel veri ve mahremiyet", "Telefon, adres, öğrenci numarası, kimlik belgesi, özel yazışma veya başka bir kişiye ait fotoğrafı açık rıza olmadan yayınlama."],
   ["Spam ve ticari kötüye kullanım", "Tekrarlanan reklam, sahte çekiliş, kimlik avı, zararlı bağlantı, otomatik etkileşim ve yanıltıcı iş/staj ilanı yasaktır."],
   ["Güvenli etkinlikler", "Etkinlik açıklaması düzenleyeni, zamanı, konumu ve varsa kontenjanı doğru belirtmelidir. Tehlikeli veya yasa dışı faaliyete çağrı yapılamaz."],
+  ["Bağlantılar ve özel mesajlar", "Bağlantı isteği veya mesaj yoluyla ısrar, taciz, istenmeyen reklam ve kişisel bilgi talebi yasaktır. Rahatsız olduğun kullanıcıyı engelleyebilir, mesajı gizlice moderasyona bildirebilirsin."],
 ];
 
 export default function CommunityRulesPage() {

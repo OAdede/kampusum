@@ -13,6 +13,8 @@ uygulamada buluşturan bağımsız bir öğrenci ağıdır.
 - YÖK Atlas kaynaklı 227 kurumluk kampüs seçimi ve ilk giriş kurulumu
 - Üniversite kimliğiyle ayrılmış, kampüsler arası erişimi engelleyen veri katmanı
 - Aynı kampüsteki öğrencileri bölüm ve ortak ilgi alanlarına göre bulma, güvenli profil görüntüleme ve davet bağlantısı
+- Aynı kampüs içinde karşılıklı onaylı bağlantı istekleri, bağlantı yönetimi ve engelleme halinde güvenli ilişki temizliği
+- Kabul edilmiş bağlantılar arasında özel mesajlaşma, okundu bilgisi, mesaj silme ve moderasyona bildirme
 - Neon PostgreSQL ve Prisma 7 veri modeli
 - Oturum ve kampüs kontrolünden geçen Cloudflare R2 dosya altyapısı
 - Kullanıcının oluşturup silebildiği kişisel ders ve teslim programı
@@ -20,7 +22,7 @@ uygulamada buluşturan bağımsız bir öğrenci ağıdır.
 - Etkinlik oluşturma, düzenleme, iptal etme, filtreleme ve programa ekleme
 - Öğrenci topluluğu kurma, yönetme ve topluluklara katılma
 - Ders kaynağı arama, filtreleme, kaydetme, paylaşma, düzenleme ve silme
-- Beğeni, yanıt, etkinlik ve topluluk hareketleri için gerçek zamanlı bildirim merkezi
+- Beğeni, yanıt, etkinlik, bağlantı ve mesaj hareketleri için canlı bildirim merkezi
 - Kullanıcı engelleme, profil/içerik bildirme, moderasyon kuyruğu ve denetlenebilir yönetim geçmişi
 - Askıya alınmış hesap akışı ile kullanım koşulları, gizlilik ve topluluk kuralları sayfaları
 - Gerçek profil istatistikleri, veri dışa aktarma ve kalıcı hesap silme

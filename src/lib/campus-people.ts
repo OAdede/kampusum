@@ -1,9 +1,11 @@
 import "server-only";
 
 import { demoViewer } from "@/lib/mock-data";
+import { getDemoState } from "@/lib/demo-store";
 import type { CampusPerson, CampusPersonProfile } from "@/lib/people-types";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { getCurrentViewer } from "@/lib/viewer";
+import { connectionPairKey } from "@/lib/social-core";
 
 function initials(name: string): string {
   return name
@@ -23,7 +25,7 @@ function sharedSkills(viewerSkills: string[], personSkills: string[]): string[] 
   return personSkills.filter((skill) => viewerSet.has(normalize(skill)));
 }
 
-const demoPeople: CampusPerson[] = [
+export const demoCampusPeople: CampusPerson[] = [
   {
     id: "demo-ece-akin",
     name: "Ece Akın",
@@ -89,7 +91,7 @@ export async function getCampusPeople(): Promise<CampusPerson[]> {
   const viewer = await getCurrentViewer();
   if (!viewer?.university || !viewer.onboardingCompleted) return [];
   if (!hasDatabaseConfig() || viewer.id === "demo-student") {
-    return viewer.id === "demo-student" ? sortPeople([...demoPeople]) : [];
+    return viewer.id === "demo-student" ? sortPeople([...demoCampusPeople]) : [];
   }
 
   const users = await getPrisma().user.findMany({
@@ -148,16 +150,26 @@ export async function getCampusPersonProfile(userId: string): Promise<CampusPers
   if (viewer.id === userId) return null;
 
   if (!hasDatabaseConfig() || viewer.id === "demo-student") {
-    const person = demoPeople.find((item) => item.id === userId);
+    const person = demoCampusPeople.find((item) => item.id === userId);
     if (!person || viewer.id !== "demo-student") return null;
+    const demoConnection = (await getDemoState()).connections.find((item) =>
+      [item.requesterId, item.recipientId].includes(viewer.id) && [item.requesterId, item.recipientId].includes(userId),
+    );
     return {
       ...person,
       university: { name: demoViewer.university?.name || "Örnek Üniversite", location: demoViewer.university?.location || null },
       stats: { postCount: 2, resourceCount: 1, communityCount: 2, eventCount: 3 },
+      connection: demoConnection ? {
+        id: demoConnection.id,
+        status: demoConnection.status,
+        direction: demoConnection.requesterId === viewer.id ? "OUTGOING" : "INCOMING",
+        conversationId: demoConnection.conversationId,
+      } : null,
     };
   }
 
-  const user = await getPrisma().user.findFirst({
+  const prisma = getPrisma();
+  const [user, connection] = await Promise.all([prisma.user.findFirst({
     where: {
       id: userId,
       universityId: viewer.university.id,
@@ -189,7 +201,10 @@ export async function getCampusPersonProfile(userId: string): Promise<CampusPers
         },
       },
     },
-  });
+  }), prisma.connection.findUnique({
+    where: { pairKey: connectionPairKey(viewer.id, userId) },
+    select: { id: true, requesterId: true, status: true, conversation: { select: { id: true } } },
+  })]);
   if (!user || !user.university) return null;
 
   const name = user.name || "Kampüs kullanıcısı";
@@ -216,5 +231,11 @@ export async function getCampusPersonProfile(userId: string): Promise<CampusPers
       communityCount: user._count.memberships,
       eventCount: user._count.eventRsvps,
     },
+    connection: connection ? {
+      id: connection.id,
+      status: connection.status,
+      direction: connection.requesterId === viewer.id ? "OUTGOING" : "INCOMING",
+      conversationId: connection.conversation?.id || null,
+    } : null,
   };
 }

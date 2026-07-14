@@ -7,7 +7,10 @@ import { requireCampusViewer } from "@/lib/viewer";
 export async function POST(request: Request) {
   const viewer = await requireCampusViewer();
   if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
-  if (!hasDatabaseConfig() || viewer.id === "demo-student") {
+  if (viewer.id === "demo-student") {
+    return noStoreJson({ success: true, demo: true }, { status: 201 });
+  }
+  if (!hasDatabaseConfig()) {
     return noStoreJson({ error: "Bildirim canlı hesaplarda kullanılabilir." }, { status: 503 });
   }
   const rateLimit = await checkRateLimit(`${viewer.id}:reports:create`, 12, 24 * 60 * 60_000);
@@ -35,6 +38,22 @@ export async function POST(request: Request) {
     exists = await prisma.event.findFirst({ where, select: { id: true } });
   } else if (parsed.data.subjectType === "COMMUNITY") {
     exists = await prisma.community.findFirst({ where, select: { id: true } });
+  } else if (parsed.data.subjectType === "MESSAGE") {
+    exists = await prisma.directMessage.findFirst({
+      where: {
+        id: parsed.data.subjectId,
+        senderId: { not: viewer.id },
+        status: "ACTIVE",
+        conversation: {
+          universityId: viewer.university.id,
+          connection: {
+            status: "ACCEPTED",
+            OR: [{ requesterId: viewer.id }, { recipientId: viewer.id }],
+          },
+        },
+      },
+      select: { id: true },
+    });
   } else {
     if (parsed.data.subjectId === viewer.id) {
       return noStoreJson({ error: "Kendi profilini bildiremezsin." }, { status: 400 });

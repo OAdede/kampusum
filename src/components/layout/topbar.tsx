@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, CalendarDays, Heart, Inbox, Menu, MessageCircle, ShieldCheck } from "lucide-react";
+import { Bell, CalendarDays, Heart, Inbox, Menu, MessageCircle, ShieldCheck, UserCheck, UserPlus } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { CommandSearch } from "@/components/layout/command-search";
 import { Button } from "@/components/ui/button";
@@ -32,18 +32,38 @@ interface TopbarProps {
   dateLabel: string;
   searchData: CampusSearchData;
   notificationData: { items: CampusNotification[]; unreadCount: number };
+  unreadMessageCount: number;
 }
 
 function NotificationIcon({ type }: { type: CampusNotification["type"] }) {
   if (type === "POST_LIKE") return <Heart className="size-4" />;
   if (type === "POST_REPLY") return <MessageCircle className="size-4" />;
+  if (type === "CONNECTION_REQUEST") return <UserPlus className="size-4" />;
+  if (type === "CONNECTION_ACCEPTED") return <UserCheck className="size-4" />;
+  if (type === "NEW_MESSAGE") return <MessageCircle className="size-4" />;
   if (type === "EVENT_UPDATED" || type === "EVENT_CANCELLED") return <CalendarDays className="size-4" />;
   return <ShieldCheck className="size-4" />;
 }
 
-export function Topbar({ viewer, dateLabel, searchData, notificationData }: TopbarProps) {
+export function Topbar({ viewer, dateLabel, searchData, notificationData, unreadMessageCount }: TopbarProps) {
   const [notifications, setNotifications] = useState(notificationData.items);
   const [unreadCount, setUnreadCount] = useState(notificationData.unreadCount);
+  const [messageUnreadCount, setMessageUnreadCount] = useState(unreadMessageCount);
+
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      try {
+        const response = await fetch("/api/messages/unread", { cache: "no-store" });
+        const payload = (await response.json()) as { count?: number };
+        if (active && response.ok && typeof payload.count === "number") setMessageUnreadCount(payload.count);
+      } catch { /* Keep the last known count when the network is temporarily unavailable. */ }
+    };
+    const onMessagesRead = () => void refresh();
+    window.addEventListener("kampusum:messages-read", onMessagesRead);
+    const timer = window.setInterval(() => void refresh(), 20_000);
+    return () => { active = false; window.removeEventListener("kampusum:messages-read", onMessagesRead); window.clearInterval(timer); };
+  }, []);
 
   const markAllRead = async (open: boolean) => {
     if (!open || unreadCount === 0) return;
@@ -80,6 +100,12 @@ export function Topbar({ viewer, dateLabel, searchData, notificationData }: Topb
 
         <div className="ml-auto flex items-center gap-2 sm:ml-0">
           <CommandSearch data={searchData} />
+
+          <Button nativeButton={false} render={<Link href="/mesajlar" />} variant="outline" size="icon" className="relative size-10 rounded-xl border-[#dfe5ef] bg-white shadow-none">
+            <MessageCircle className="size-4" />
+            {messageUnreadCount > 0 && <span className="absolute -right-1 -top-1 grid min-w-4 place-items-center rounded-full bg-[#f26b5b] px-1 text-[9px] font-extrabold leading-4 text-white ring-2 ring-[#f5f7fb]">{Math.min(messageUnreadCount, 99)}</span>}
+            <span className="sr-only">Mesajları aç</span>
+          </Button>
 
           <DropdownMenu onOpenChange={(open) => void markAllRead(open)}>
             <DropdownMenuTrigger
@@ -142,6 +168,8 @@ export function Topbar({ viewer, dateLabel, searchData, notificationData }: Topb
               </div>
               <nav className="mt-4 grid gap-2" aria-label="Hızlı bağlantılar">
                 <Link href="/ogrenciler" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Öğrencileri keşfet</Link>
+                <Link href="/baglantilar" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Bağlantılarım</Link>
+                <Link href="/mesajlar" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Mesajlarım</Link>
                 <Link href="/etkinlikler" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Etkinlikleri keşfet</Link>
                 <Link href="/kaynaklar" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Ders kaynaklarını aç</Link>
                 <Link href="/profil" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Profilime git</Link>

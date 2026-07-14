@@ -110,7 +110,7 @@ export interface ResourceItem {
 
 export interface CampusNotification {
   id: string;
-  type: "POST_LIKE" | "POST_REPLY" | "EVENT_UPDATED" | "EVENT_CANCELLED" | "MODERATION" | "SYSTEM";
+  type: "POST_LIKE" | "POST_REPLY" | "EVENT_UPDATED" | "EVENT_CANCELLED" | "MODERATION" | "SYSTEM" | "CONNECTION_REQUEST" | "CONNECTION_ACCEPTED" | "NEW_MESSAGE";
   title: string;
   body: string;
   href?: string;

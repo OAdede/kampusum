@@ -1,4 +1,5 @@
 import type { Viewer } from "@/lib/mock-data";
+import type { ConnectionState } from "@/lib/social-types";
 
 export interface CampusPerson {
   id: string;
@@ -29,4 +30,5 @@ export interface CampusPersonProfile extends CampusPerson {
     communityCount: number;
     eventCount: number;
   };
+  connection: ConnectionState | null;
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Award, BadgeCheck, BookOpenText, CalendarDays, GraduationCap, Link2, MapPin, Sparkles, UsersRound } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { ConnectionActions } from "@/components/connections/connection-actions";
 import { UserSafetyActions } from "@/components/people/user-safety-actions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { getCampusPersonProfile } from "@/lib/campus-people";
@@ -36,7 +37,7 @@ export default async function PersonProfilePage({ params }: { params: Promise<{ 
         eyebrow="Kampüs profili"
         title={person.name}
         description="Bu profil yalnızca aynı üniversitedeki giriş yapmış Kampüsüm kullanıcılarına görünür."
-        action={<UserSafetyActions userId={person.id} userName={person.name} />}
+        action={<div className="flex flex-wrap items-center gap-2"><ConnectionActions userId={person.id} userName={person.name} initialConnection={person.connection} /><UserSafetyActions userId={person.id} userName={person.name} /></div>}
       />
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">

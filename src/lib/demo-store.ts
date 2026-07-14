@@ -11,6 +11,7 @@ import {
   type Viewer,
 } from "@/lib/mock-data";
 import type { FileMetadata } from "@/lib/file-validation";
+import type { DemoConnectionRecord, DemoMessageRecord } from "@/lib/social-types";
 
 export interface DemoState {
   profile: Viewer;
@@ -22,14 +23,18 @@ export interface DemoState {
   eventRsvpIds: string[];
   communityIds: string[];
   resourceBookmarkIds: string[];
+  connections: DemoConnectionRecord[];
+  messages: DemoMessageRecord[];
 }
 
 const dataDirectory = path.join(process.cwd(), ".data");
 const uploadDirectory = path.join(dataDirectory, "uploads");
 const stateFile = path.join(dataDirectory, "kampusum-demo.json");
 
-const initialState = (): DemoState => ({
-  profile: { ...demoViewer, skills: [...demoViewer.skills] },
+const initialState = (): DemoState => {
+  const now = new Date();
+  return {
+    profile: { ...demoViewer, skills: [...demoViewer.skills] },
   posts: feedPosts.map((post) => ({ ...post, tags: [...post.tags] })),
   resources: resourceItems.map((resource) => ({ ...resource, tags: [...resource.tags] })),
   likedPostIds: [],
@@ -38,7 +43,17 @@ const initialState = (): DemoState => ({
   eventRsvpIds: [],
   communityIds: [],
   resourceBookmarkIds: [],
-});
+    connections: [
+    { id: "demo-connection-arda", requesterId: "demo-student", recipientId: "demo-arda-demir", status: "ACCEPTED", conversationId: "demo-conversation-arda", updatedAt: now.toISOString() },
+    { id: "demo-connection-ece", requesterId: "demo-ece-akin", recipientId: "demo-student", status: "PENDING", conversationId: null, updatedAt: new Date(now.getTime() - 15 * 60_000).toISOString() },
+    { id: "demo-connection-mert", requesterId: "demo-student", recipientId: "demo-mert-kaya", status: "PENDING", conversationId: null, updatedAt: new Date(now.getTime() - 45 * 60_000).toISOString() },
+  ],
+    messages: [
+    { id: "demo-message-1", conversationId: "demo-conversation-arda", senderId: "demo-arda-demir", body: "Selam Deniz, kampüs uygulamasının arayüzü için birlikte çalışmak ister misin?", readAt: null, deletedAt: null, createdAt: new Date(now.getTime() - 25 * 60_000).toISOString() },
+    { id: "demo-message-2", conversationId: "demo-conversation-arda", senderId: "demo-student", body: "Olur, özellikle erişilebilirlik tarafını konuşabiliriz.", readAt: now.toISOString(), deletedAt: null, createdAt: new Date(now.getTime() - 18 * 60_000).toISOString() },
+    ],
+  };
+};
 
 let mutationQueue: Promise<unknown> = Promise.resolve();
 
@@ -65,6 +80,8 @@ function normalizeState(value: Partial<DemoState>): DemoState {
     resourceBookmarkIds: Array.isArray(value.resourceBookmarkIds)
       ? value.resourceBookmarkIds
       : [],
+    connections: Array.isArray(value.connections) ? value.connections : defaults.connections,
+    messages: Array.isArray(value.messages) ? value.messages : defaults.messages,
   };
 }
 

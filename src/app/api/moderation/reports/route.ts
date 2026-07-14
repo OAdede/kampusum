@@ -56,6 +56,12 @@ export async function PATCH(request: Request) {
   } else if (report.subjectType === "COMMUNITY") {
     const value = await prisma.community.findFirst({ where: subjectWhere, select: { createdBy: { select: { id: true, role: true } } } });
     owner = value?.createdBy || null;
+  } else if (report.subjectType === "MESSAGE") {
+    const value = await prisma.directMessage.findFirst({
+      where: { id: report.subjectId, conversation: { universityId: viewer.university.id } },
+      select: { sender: { select: { id: true, role: true } } },
+    });
+    owner = value?.sender || null;
   } else {
     owner = await prisma.user.findFirst({ where: subjectWhere, select: { id: true, role: true } });
   }
@@ -107,6 +113,14 @@ export async function PATCH(request: Request) {
           await tx.event.update({ where: { id: report.subjectId }, data: { status: contentStatus } });
         } else if (report.subjectType === "COMMUNITY") {
           await tx.community.update({ where: { id: report.subjectId }, data: { status: contentStatus } });
+        } else if (report.subjectType === "MESSAGE") {
+          await tx.directMessage.update({
+            where: { id: report.subjectId },
+            data: {
+              status: contentStatus,
+              ...(contentStatus === "REMOVED" ? { body: "", deletedAt: new Date() } : {}),
+            },
+          });
         }
       }
 
