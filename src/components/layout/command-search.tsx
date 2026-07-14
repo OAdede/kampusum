@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   BookOpenText,
   CalendarDays,
+  ContactRound,
   Command as CommandIcon,
   Search,
   UsersRound,
@@ -69,11 +70,21 @@ export function CommandSearch({ data }: { data: CampusSearchData }) {
         open={open}
         onOpenChange={setOpen}
         title="Kampüste ara"
-        description="Kaynak, etkinlik veya topluluk ara"
+        description="Öğrenci, kaynak, etkinlik veya topluluk ara"
       >
-        <CommandInput placeholder="Ders kodu, etkinlik veya topluluk yaz…" />
+        <CommandInput placeholder="İsim, ders kodu, etkinlik veya topluluk yaz…" />
         <CommandList>
           <CommandEmpty>Aramana uygun bir sonuç bulunamadı.</CommandEmpty>
+          <CommandGroup heading="Öğrenciler">
+            {data.people.map((item: SearchEntry) => (
+              <CommandItem key={item.id} value={`${item.label} ${item.detail}`} onSelect={() => choose(item.href)}>
+                <ContactRound className="size-4 text-[#2457d6]" />
+                <span>{item.label}</span>
+                <span className="ml-auto text-xs text-muted-foreground">{item.detail}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+          <CommandSeparator />
           <CommandGroup heading="Kaynaklar">
             {data.resources.map((item: SearchEntry) => (
               <CommandItem key={item.id} value={`${item.label} ${item.detail}`} onSelect={() => choose(item.href)}>

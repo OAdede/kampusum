@@ -52,3 +52,7 @@ Production candidate verified; preview deployment ready for promotion
 - 2026-07-14: Added a campus cold-start experience that detects empty content
   areas and routes students directly into the existing post, event, community,
   resource, and schedule creation flows without relying on sample data.
+- 2026-07-14: Added a campus-isolated student directory, safe public campus
+  profiles, department and shared-skill relevance signals, profile discovery
+  from search and feed authors, free campus invitations, two-way block privacy,
+  and user-profile reporting with constrained moderation actions.

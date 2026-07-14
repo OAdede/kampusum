@@ -102,8 +102,8 @@ export function ModerationQueue({ initialItems }: { initialItems: ModerationQueu
             </div>
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={() => openAction(item, "DISMISS")}><XCircle className="size-4" />İhlal yok</Button>
-              <Button variant="outline" size="sm" onClick={() => openAction(item, "HIDE")}><EyeOff className="size-4" />Gizle</Button>
-              <Button variant="destructive" size="sm" onClick={() => openAction(item, "REMOVE")}><Trash2 className="size-4" />Kaldır</Button>
+              {item.subjectType !== "USER" && <Button variant="outline" size="sm" onClick={() => openAction(item, "HIDE")}><EyeOff className="size-4" />Gizle</Button>}
+              {item.subjectType !== "USER" && <Button variant="destructive" size="sm" onClick={() => openAction(item, "REMOVE")}><Trash2 className="size-4" />Kaldır</Button>}
               {item.subjectOwnerId && (
                 <Button variant="destructive" size="sm" onClick={() => openAction(item, "SUSPEND")}><ShieldAlert className="size-4" />Hesabı kısıtla</Button>
               )}

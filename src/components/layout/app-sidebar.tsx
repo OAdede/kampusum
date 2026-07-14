@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ChevronRight,
   Compass,
+  ContactRound,
   Home,
   Plus,
   ShieldCheck,
@@ -21,6 +22,7 @@ import type { Viewer } from "@/lib/mock-data";
 const navItems = [
   { href: "/dashboard", label: "Bugün", icon: Home },
   { href: "/akis", label: "Kampüs akışı", icon: Compass },
+  { href: "/ogrenciler", label: "Öğrenciler", icon: ContactRound },
   { href: "/etkinlikler", label: "Etkinlikler", icon: CalendarDays },
   { href: "/topluluklar", label: "Topluluklar", icon: UsersRound },
   { href: "/kaynaklar", label: "Kaynaklar", icon: BookOpenText },
@@ -45,7 +47,7 @@ export function AppSidebar({ viewer }: AppSidebarProps) {
           Kampüs
         </p>
         {navItems.map((item) => {
-          const active = pathname === item.href;
+          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
           const Icon = item.icon;
           return (
             <Link

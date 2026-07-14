@@ -1,6 +1,6 @@
 export interface ModerationQueueItem {
   id: string;
-  subjectType: "POST" | "REPLY" | "RESOURCE" | "EVENT" | "COMMUNITY";
+  subjectType: "POST" | "REPLY" | "RESOURCE" | "EVENT" | "COMMUNITY" | "USER";
   subjectId: string;
   subjectLabel: string;
   subjectPreview: string;

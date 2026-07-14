@@ -387,6 +387,7 @@ export async function getScheduleEntries(): Promise<ScheduleEntry[]> {
 }
 
 export interface CampusSearchData {
+  people: Array<{ id: string; label: string; detail: string; href: string }>;
   resources: Array<{ id: string; label: string; detail: string; href: string }>;
   events: Array<{ id: string; label: string; detail: string; href: string }>;
   communities: Array<{ id: string; label: string; detail: string; href: string }>;
@@ -397,16 +398,34 @@ export async function getCampusSearchData(): Promise<CampusSearchData> {
   if (!viewer?.university || !viewer.onboardingCompleted || !hasDatabaseConfig() || viewer.id === "demo-student") {
     if (viewer?.id === "demo-student") {
       return {
+        people: [
+          { id: "demo-ece-akin", label: "Ece Akın", detail: "Bilgisayar Mühendisliği · Yapay zekâ", href: "/ogrenciler/demo-ece-akin" },
+          { id: "demo-mert-kaya", label: "Mert Kaya", detail: "Elektrik-Elektronik Mühendisliği · Robotik", href: "/ogrenciler/demo-mert-kaya" },
+          { id: "demo-arda-demir", label: "Arda Demir", detail: "Bilgisayar Mühendisliği · UI/UX", href: "/ogrenciler/demo-arda-demir" },
+        ],
         resources: resourceItems.slice(0, 8).map((item) => ({ id: item.id, label: item.title, detail: `${item.courseCode} · ${item.category}`, href: "/kaynaklar" })),
         events: campusEvents.slice(0, 8).map((item) => ({ id: item.id, label: item.title, detail: `${item.day} ${item.month} · ${item.location}`, href: "/etkinlikler" })),
         communities: communities.slice(0, 8).map((item) => ({ id: item.id, label: item.name, detail: `${item.category} · ${item.members} üye`, href: "/topluluklar" })),
       };
     }
-    return { resources: [], events: [], communities: [] };
+    return { people: [], resources: [], events: [], communities: [] };
   }
 
   const prisma = getPrisma();
-  const [resources, events, campusCommunities] = await Promise.all([
+  const [people, resources, events, campusCommunities] = await Promise.all([
+    prisma.user.findMany({
+      where: {
+        id: { not: viewer.id },
+        universityId: viewer.university.id,
+        accountStatus: "ACTIVE",
+        onboardingCompletedAt: { not: null },
+        blocksCreated: { none: { blockedId: viewer.id } },
+        blocksReceived: { none: { blockerId: viewer.id } },
+      },
+      orderBy: { name: "asc" },
+      take: 20,
+      select: { id: true, name: true, department: true, headline: true },
+    }),
     prisma.resource.findMany({
       where: { universityId: viewer.university.id, status: "ACTIVE" },
       orderBy: { createdAt: "desc" },
@@ -428,6 +447,12 @@ export async function getCampusSearchData(): Promise<CampusSearchData> {
   ]);
 
   return {
+    people: people.map((item) => ({
+      id: item.id,
+      label: item.name || "Kampüs kullanıcısı",
+      detail: item.department || item.headline || "Kampüs profili",
+      href: `/ogrenciler/${encodeURIComponent(item.id)}`,
+    })),
     resources: resources.map((item) => ({
       id: item.id,
       label: item.title,

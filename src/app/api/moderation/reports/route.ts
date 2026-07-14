@@ -32,39 +32,40 @@ export async function PATCH(request: Request) {
   if (!["OPEN", "REVIEWED"].includes(report.status) && parsed.data.action !== "RESTORE") {
     return noStoreJson({ error: "Bu bildirim daha önce sonuçlandırılmış." }, { status: 409 });
   }
-
-  const subjectWhere = { id: report.subjectId, universityId: viewer.university.id };
-  const subject = report.subjectType === "POST"
-    ? await prisma.post.findFirst({ where: subjectWhere, select: { authorId: true, author: { select: { role: true } } } })
-    : report.subjectType === "REPLY"
-      ? await prisma.postReply.findFirst({
-          where: { id: report.subjectId, post: { universityId: viewer.university.id } },
-          select: { authorId: true, author: { select: { role: true } } },
-        })
-      : report.subjectType === "RESOURCE"
-        ? await prisma.resource.findFirst({ where: subjectWhere, select: { ownerId: true, owner: { select: { role: true } } } })
-        : report.subjectType === "EVENT"
-          ? await prisma.event.findFirst({ where: subjectWhere, select: { createdById: true, createdBy: { select: { role: true } } } })
-          : await prisma.community.findFirst({ where: subjectWhere, select: { createdById: true, createdBy: { select: { role: true } } } });
-
-  if (!subject && parsed.data.action !== "DISMISS") {
-    return noStoreJson({ error: "İncelenecek içerik artık bulunmuyor." }, { status: 404 });
+  if (report.subjectType === "USER" && !["DISMISS", "SUSPEND"].includes(parsed.data.action)) {
+    return noStoreJson({ error: "Profil bildiriminde yalnızca ihlal yok veya hesabı kısıtla kararı verilebilir." }, { status: 400 });
   }
 
-  const ownerId = subject
-    ? "authorId" in subject
-      ? subject.authorId
-      : "ownerId" in subject
-        ? subject.ownerId
-        : subject.createdById
-    : null;
-  const ownerRole = subject
-    ? "author" in subject
-      ? subject.author.role
-      : "owner" in subject
-        ? subject.owner.role
-        : subject.createdBy?.role
-    : null;
+  const subjectWhere = { id: report.subjectId, universityId: viewer.university.id };
+  let owner: { id: string; role: "STUDENT" | "MODERATOR" | "ADMIN" } | null = null;
+  if (report.subjectType === "POST") {
+    const value = await prisma.post.findFirst({ where: subjectWhere, select: { author: { select: { id: true, role: true } } } });
+    owner = value?.author || null;
+  } else if (report.subjectType === "REPLY") {
+    const value = await prisma.postReply.findFirst({
+      where: { id: report.subjectId, post: { universityId: viewer.university.id } },
+      select: { author: { select: { id: true, role: true } } },
+    });
+    owner = value?.author || null;
+  } else if (report.subjectType === "RESOURCE") {
+    const value = await prisma.resource.findFirst({ where: subjectWhere, select: { owner: { select: { id: true, role: true } } } });
+    owner = value?.owner || null;
+  } else if (report.subjectType === "EVENT") {
+    const value = await prisma.event.findFirst({ where: subjectWhere, select: { createdBy: { select: { id: true, role: true } } } });
+    owner = value?.createdBy || null;
+  } else if (report.subjectType === "COMMUNITY") {
+    const value = await prisma.community.findFirst({ where: subjectWhere, select: { createdBy: { select: { id: true, role: true } } } });
+    owner = value?.createdBy || null;
+  } else {
+    owner = await prisma.user.findFirst({ where: subjectWhere, select: { id: true, role: true } });
+  }
+
+  if (!owner && parsed.data.action !== "DISMISS") {
+    return noStoreJson({ error: report.subjectType === "USER" ? "İncelenecek profil artık bulunmuyor." : "İncelenecek içerik artık bulunmuyor." }, { status: 404 });
+  }
+
+  const ownerId = owner?.id || null;
+  const ownerRole = owner?.role || null;
   if (parsed.data.action === "SUSPEND") {
     if (!ownerId) return noStoreJson({ error: "Kısıtlanacak içerik sahibi bulunamadı." }, { status: 404 });
     if (ownerId === viewer.id) return noStoreJson({ error: "Kendi hesabını kısıtlayamazsın." }, { status: 400 });
@@ -72,7 +73,9 @@ export async function PATCH(request: Request) {
       return noStoreJson({ error: "Moderatör veya yönetici hesabını yalnızca yönetici kısıtlayabilir." }, { status: 403 });
     }
   }
-  const contentStatus = parsed.data.action === "HIDE"
+  const contentStatus = report.subjectType === "USER"
+    ? null
+    : parsed.data.action === "HIDE"
     ? "HIDDEN"
     : parsed.data.action === "REMOVE"
       ? "REMOVED"
@@ -102,7 +105,7 @@ export async function PATCH(request: Request) {
           await tx.resource.update({ where: { id: report.subjectId }, data: { status: contentStatus } });
         } else if (report.subjectType === "EVENT") {
           await tx.event.update({ where: { id: report.subjectId }, data: { status: contentStatus } });
-        } else {
+        } else if (report.subjectType === "COMMUNITY") {
           await tx.community.update({ where: { id: report.subjectId }, data: { status: contentStatus } });
         }
       }
@@ -122,7 +125,7 @@ export async function PATCH(request: Request) {
         where: { id: report.id },
         data: {
           status: parsed.data.action === "DISMISS" ? "DISMISSED" : "RESOLVED",
-          resolution: parsed.data.notes || (parsed.data.action === "DISMISS" ? "İhlal bulunamadı." : "İçerik için moderasyon işlemi uygulandı."),
+          resolution: parsed.data.notes || (parsed.data.action === "DISMISS" ? "İhlal bulunamadı." : report.subjectType === "USER" ? "Profil için hesap kısıtlaması uygulandı." : "İçerik için moderasyon işlemi uygulandı."),
           resolvedAt: new Date(),
         },
       });
