@@ -48,6 +48,12 @@ export async function getModerationQueue(viewer: CampusViewer): Promise<Moderati
     } else if (report.subjectType === "COMMUNITY") {
       const value = await prisma.community.findFirst({ where, select: { name: true, description: true, createdBy: { select: { id: true, name: true, role: true } } } });
       if (value?.createdBy) subject = { label: value.name, preview: value.description || "Açıklama yok.", owner: value.createdBy };
+    } else if (report.subjectType === "MESSAGE") {
+      const value = await prisma.directMessage.findFirst({
+        where: { id: report.subjectId, conversation: { universityId: viewer.university.id } },
+        select: { body: true, sender: { select: { id: true, name: true, role: true } } },
+      });
+      if (value) subject = { label: "Özel mesaj", preview: value.body || "Mesaj silinmiş.", owner: value.sender };
     } else {
       const value = await prisma.user.findFirst({
         where: { id: report.subjectId, universityId: viewer.university.id },

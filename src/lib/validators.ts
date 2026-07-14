@@ -211,9 +211,23 @@ export const scheduleInputSchema = z
 
 export const reportInputSchema = z
   .object({
-    subjectType: z.enum(["POST", "REPLY", "RESOURCE", "EVENT", "COMMUNITY", "USER"]),
+    subjectType: z.enum(["POST", "REPLY", "RESOURCE", "EVENT", "COMMUNITY", "USER", "MESSAGE"]),
     subjectId: entityIdSchema,
     reason: z.enum(["SPAM", "HARASSMENT", "PRIVACY", "COPYRIGHT", "MISLEADING", "OTHER"]),
     details: z.string().trim().max(500).default(""),
+  })
+  .strict();
+
+export const connectionRequestSchema = z
+  .object({ userId: entityIdSchema })
+  .strict();
+
+export const connectionActionSchema = z
+  .object({ action: z.enum(["ACCEPT", "DECLINE"]) })
+  .strict();
+
+export const messageInputSchema = z
+  .object({
+    body: z.string().trim().min(1, "Mesaj boş olamaz.").max(1500, "Mesaj en fazla 1500 karakter olabilir."),
   })
   .strict();

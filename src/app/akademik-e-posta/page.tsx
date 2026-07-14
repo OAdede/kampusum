@@ -56,8 +56,8 @@ export default async function AcademicEmailResultPage({
         <h1 className="mt-2 font-heading text-2xl font-bold tracking-[-0.04em] text-[#13213c]">{state.title}</h1>
         <p className="mt-4 text-sm font-semibold leading-7 text-[#657188]">{state.description}</p>
         <div className="mt-7 flex flex-wrap gap-3">
-          <Button render={<Link href="/profil" />} className="rounded-xl font-extrabold"><ShieldCheck className="size-4" />Profilime git</Button>
-          <Button render={<Link href="/" />} variant="outline" className="rounded-xl font-extrabold">Ana sayfa</Button>
+          <Button nativeButton={false} render={<Link href="/profil" />} className="rounded-xl font-extrabold"><ShieldCheck className="size-4" />Profilime git</Button>
+          <Button nativeButton={false} render={<Link href="/" />} variant="outline" className="rounded-xl font-extrabold">Ana sayfa</Button>
         </div>
       </section>
     </main>

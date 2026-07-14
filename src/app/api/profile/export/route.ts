@@ -12,7 +12,8 @@ export async function GET() {
   const rateLimit = await checkRateLimit(`${viewer.id}:profile:export`, 5, 60 * 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
 
-  const user = await getPrisma().user.findUnique({
+  const prisma = getPrisma();
+  const [user, connections, directMessages] = await Promise.all([prisma.user.findUnique({
     where: { id: viewer.id },
     select: {
       id: true,
@@ -44,10 +45,18 @@ export async function GET() {
       memberships: { select: { communityId: true, role: true, joinedAt: true } },
       schedule: { select: { id: true, title: true, code: true, location: true, startsAt: true, endsAt: true, kind: true, createdAt: true, updatedAt: true } },
     },
-  });
+  }), prisma.connection.findMany({
+    where: { OR: [{ requesterId: viewer.id }, { recipientId: viewer.id }] },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, requesterId: true, recipientId: true, status: true, respondedAt: true, createdAt: true, updatedAt: true },
+  }), prisma.directMessage.findMany({
+    where: { conversation: { connection: { OR: [{ requesterId: viewer.id }, { recipientId: viewer.id }] } } },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, conversationId: true, senderId: true, body: true, status: true, readAt: true, deletedAt: true, createdAt: true, updatedAt: true },
+  })]);
   if (!user) return noStoreJson({ error: "Hesap bulunamadı." }, { status: 404 });
 
-  return new Response(JSON.stringify({ exportedAt: new Date().toISOString(), user }, null, 2), {
+  return new Response(JSON.stringify({ exportedAt: new Date().toISOString(), user, connections, directMessages }, null, 2), {
     headers: {
       "Cache-Control": "private, no-store, max-age=0",
       "Content-Type": "application/json; charset=utf-8",

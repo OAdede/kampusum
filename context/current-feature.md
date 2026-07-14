@@ -6,7 +6,7 @@ Real multi-university campus platform
 
 ## Status
 
-Production candidate verified; preview deployment ready for promotion
+P2/P3 social layer implemented; verification and production promotion in progress
 
 ## Goals
 
@@ -56,3 +56,10 @@ Production candidate verified; preview deployment ready for promotion
   profiles, department and shared-skill relevance signals, profile discovery
   from search and feed authors, free campus invitations, two-way block privacy,
   and user-profile reporting with constrained moderation actions.
+- 2026-07-14: Completed the P2 connection layer with same-campus requests,
+  mutual acceptance, cancellation, rejection cooldowns, live notifications,
+  connection management, and block-aware relationship cleanup.
+- 2026-07-14: Completed the P3 private messaging layer with accepted-connection
+  authorization, text conversations, polling-based unread/read state, message
+  deletion and reporting, moderation support, privacy export, account deletion,
+  and responsive desktop/mobile inboxes without a paid realtime dependency.

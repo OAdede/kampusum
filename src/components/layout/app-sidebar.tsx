@@ -9,9 +9,11 @@ import {
   Compass,
   ContactRound,
   Home,
+  MessagesSquare,
   Plus,
   ShieldCheck,
   UserRound,
+  UserRoundPlus,
   UsersRound,
 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
@@ -23,6 +25,8 @@ const navItems = [
   { href: "/dashboard", label: "Bugün", icon: Home },
   { href: "/akis", label: "Kampüs akışı", icon: Compass },
   { href: "/ogrenciler", label: "Öğrenciler", icon: ContactRound },
+  { href: "/baglantilar", label: "Bağlantılarım", icon: UserRoundPlus },
+  { href: "/mesajlar", label: "Mesajlar", icon: MessagesSquare },
   { href: "/etkinlikler", label: "Etkinlikler", icon: CalendarDays },
   { href: "/topluluklar", label: "Topluluklar", icon: UsersRound },
   { href: "/kaynaklar", label: "Kaynaklar", icon: BookOpenText },

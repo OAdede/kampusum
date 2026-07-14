@@ -10,6 +10,10 @@
 - `/topluluklar`: communities and membership controls.
 - `/kaynaklar`: searchable course resources, bookmarks, and upload dialog.
 - `/profil`: student identity, completion state, skills, and activity.
+- `/ogrenciler`: campus-isolated student discovery and safe profiles.
+- `/baglantilar`: incoming, outgoing, and accepted campus connections.
+- `/mesajlar`: private conversations with accepted connections.
+- `/yonetim/moderasyon`: campus-scoped reports and account safety actions.
 
 ## Auth
 
@@ -35,3 +39,9 @@
 - Missing external credentials do not break the local build.
 - API mutations reject unauthenticated production requests.
 - Unit tests, lint, typecheck, and production build pass.
+- Connection requests require same-campus users and mutual acceptance before
+  messaging is available.
+- Private messages are visible only to the two active connection participants;
+  deleting a connection or blocking a user removes their shared conversation.
+- Messages can be deleted by their sender and privately reported for campus
+  moderation.

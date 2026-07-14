@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   academicEmailRequestSchema,
+  connectionActionSchema,
+  connectionRequestSchema,
+  messageInputSchema,
   moderationInputSchema,
   notificationReadSchema,
   onboardingInputSchema,
@@ -107,6 +110,19 @@ describe("mutation schemas", () => {
 
   it("accepts campus user profile reports", () => {
     expect(reportInputSchema.safeParse({ subjectType: "USER", subjectId: "user-1", reason: "HARASSMENT", details: "" }).success).toBe(true);
+  });
+
+  it("accepts message reports and rejects unknown report fields", () => {
+    expect(reportInputSchema.safeParse({ subjectType: "MESSAGE", subjectId: "message-1", reason: "HARASSMENT", details: "Israrlı mesaj" }).success).toBe(true);
+    expect(reportInputSchema.safeParse({ subjectType: "MESSAGE", subjectId: "message-1", reason: "HARASSMENT", details: "", ownerId: "other" }).success).toBe(false);
+  });
+
+  it("validates connection actions and message length", () => {
+    expect(connectionRequestSchema.safeParse({ userId: "user-2" }).success).toBe(true);
+    expect(connectionActionSchema.safeParse({ action: "ACCEPT" }).success).toBe(true);
+    expect(connectionActionSchema.safeParse({ action: "IGNORE" }).success).toBe(false);
+    expect(messageInputSchema.parse({ body: "  Merhaba kampüs  " }).body).toBe("Merhaba kampüs");
+    expect(messageInputSchema.safeParse({ body: "x".repeat(1501) }).success).toBe(false);
   });
 
   it("requires notification ids unless all notifications are selected", () => {
