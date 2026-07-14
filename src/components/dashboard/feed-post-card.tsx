@@ -261,7 +261,7 @@ export function FeedPostCard({ post, compact = false, initialLikedPostIds = [], 
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h2 className="truncate text-[13px] font-extrabold text-[#13213c]">{post.author}</h2>
             {displayPost.kind && <Badge variant="secondary" className="h-5 rounded-md px-1.5 text-[10px] font-extrabold">{displayPost.kind}</Badge>}
-            {post.membershipStatus !== "SELF_DECLARED" && <span title="Kampüs üyeliği doğrulandı"><CheckCircle2 className="size-4 fill-[#2457d6] text-white" /><span className="sr-only">Doğrulanmış kampüs üyesi</span></span>}
+            {post.membershipStatus !== "SELF_DECLARED" && <span title={post.membershipStatus === "ACADEMIC_EMAIL_VERIFIED" ? "Akademik e-posta doğrulandı" : "Kampüs üyeliği kurum tarafından doğrulandı"}><CheckCircle2 className="size-4 fill-[#2457d6] text-white" /><span className="sr-only">{post.membershipStatus === "ACADEMIC_EMAIL_VERIFIED" ? "Akademik e-posta doğrulandı" : "Kampüs üyeliği doğrulandı"}</span></span>}
           </div>
           <p className="mt-0.5 truncate text-[10px] font-semibold text-[#7b879c]">{post.role} · {post.time}</p>
         </div>

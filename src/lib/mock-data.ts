@@ -2,6 +2,8 @@ export interface Viewer {
   id: string;
   name: string;
   email: string;
+  academicEmail: string;
+  academicEmailVerifiedAt: string | null;
   image?: string | null;
   initials: string;
   headline: string;
@@ -120,6 +122,8 @@ export const demoViewer: Viewer = {
   id: "demo-student",
   name: "Deniz Yılmaz",
   email: "deniz.yilmaz@ogr.universite.edu.tr",
+  academicEmail: "",
+  academicEmailVerifiedAt: null,
   initials: "DY",
   headline: "Yazılım mühendisliği öğrencisi",
   faculty: "Mühendislik ve Doğa Bilimleri Fakültesi",

@@ -4,9 +4,11 @@ import { isLinkedInConfigured } from "@/auth";
 import { PageHeader } from "@/components/page-header";
 import { ProfileActions } from "@/components/profile/profile-actions";
 import { BlockedUsers } from "@/components/profile/blocked-users";
+import { AcademicEmailVerification } from "@/components/profile/academic-email-verification";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { getCurrentViewer } from "@/lib/viewer";
+import { isAcademicEmailDeliveryConfigured } from "@/lib/academic-email-service";
 import { getBlockedUsers, getProfileStats } from "@/lib/campus-data";
 
 export const metadata: Metadata = { title: "Profilim" };
@@ -22,8 +24,14 @@ export default async function ProfilePage() {
     Boolean(viewer.bio),
     Boolean(viewer.skills.length),
     Boolean(viewer.portfolioUrl),
+    viewer.campusMembershipStatus !== "SELF_DECLARED",
   ];
   const profileStrength = Math.round((profileChecks.filter(Boolean).length / profileChecks.length) * 100);
+  const membershipDescription = viewer.campusMembershipStatus === "SELF_DECLARED"
+    ? `${viewer.campusRole === "STAFF" ? "Personel durumu ve kampüs seçimi" : "Kampüs seçimi"} kullanıcı beyanına dayanır. LinkedIn öğrenci veya personel statüsünü doğrulamaz.`
+    : viewer.campusMembershipStatus === "ACADEMIC_EMAIL_VERIFIED"
+      ? ".edu.tr akademik e-posta erişimin doğrulandı; üniversite ve rol seçimin kullanıcı beyanıdır."
+      : "Kampüs üyeliğin kurum tarafından doğrulandı.";
 
   return (
     <>
@@ -76,8 +84,10 @@ export default async function ProfilePage() {
 
           <section className="rounded-[24px] border border-[#dfe5ef] bg-white p-5">
             <p className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-[#7b879c]">Kampüs üyeliği</p>
-            <div className="mt-4 flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e8efff] text-[#2457d6]"><ShieldCheck className="size-5" /></span><div><p className="text-xs font-extrabold text-[#273550]">{viewer.university?.name}</p><p className="mt-1 text-xs font-semibold leading-5 text-[#7b879c]">{viewer.campusMembershipStatus === "SELF_DECLARED" ? `${viewer.campusRole === "STAFF" ? "Personel durumu ve kampüs seçimi" : "Kampüs seçimi"} kullanıcı beyanına dayanır. LinkedIn öğrenci veya personel statüsünü doğrulamaz.` : "Kampüs üyeliğin doğrulandı."}</p></div></div>
+            <div className="mt-4 flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e8efff] text-[#2457d6]"><ShieldCheck className="size-5" /></span><div><p className="text-xs font-extrabold text-[#273550]">{viewer.university?.name}</p><p className="mt-1 text-xs font-semibold leading-5 text-[#7b879c]">{membershipDescription}</p></div></div>
           </section>
+
+          <AcademicEmailVerification viewer={viewer} deliveryConfigured={isAcademicEmailDeliveryConfigured()} />
 
           <BlockedUsers initialUsers={blockedUsers} />
         </aside>

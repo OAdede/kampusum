@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  academicEmailRequestSchema,
   moderationInputSchema,
   notificationReadSchema,
   onboardingInputSchema,
@@ -61,6 +62,11 @@ describe("resourceInputSchema", () => {
 });
 
 describe("mutation schemas", () => {
+  it("accepts only normalized .edu.tr academic emails", () => {
+    expect(academicEmailRequestSchema.parse({ email: "  Student@OGR.SDU.EDU.TR " }).email).toBe("student@ogr.sdu.edu.tr");
+    expect(academicEmailRequestSchema.safeParse({ email: "student@gmail.com" }).success).toBe(false);
+  });
+
   it("limits post content", () => {
     expect(postInputSchema.safeParse({ content: "x" }).success).toBe(false);
     expect(postInputSchema.safeParse({ content: "Kampüs duyurusu" }).success).toBe(true);

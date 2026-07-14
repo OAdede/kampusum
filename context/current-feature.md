@@ -45,3 +45,7 @@ Production candidate verified; preview deployment ready for promotion
   mobile browser flows, and deployed a verified Vercel preview candidate.
 - 2026-07-14: Replaced instance-local API throttling with an atomic Neon-backed
   limiter across all mutation routes and added a production health endpoint.
+- 2026-07-14: Added optional .edu.tr mailbox verification with hashed,
+  single-use tokens, Brevo delivery, server-side rollout switch, precise trust
+  labels, rate limits, privacy
+  disclosure, and a public verification-result flow.
