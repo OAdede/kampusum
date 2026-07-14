@@ -26,12 +26,13 @@ const accentClasses = {
 
 interface CampusRouteProps {
   entries: ScheduleEntry[];
+  initialAddOpen?: boolean;
 }
 
-export function CampusRoute({ entries }: CampusRouteProps) {
+export function CampusRoute({ entries, initialAddOpen = false }: CampusRouteProps) {
   const router = useRouter();
   const [programOpen, setProgramOpen] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(initialAddOpen);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
