@@ -3,7 +3,11 @@ import "server-only";
 const BREVO_EMAIL_ENDPOINT = "https://api.brevo.com/v3/smtp/email";
 
 export function isAcademicEmailDeliveryConfigured(): boolean {
-  return Boolean(process.env.BREVO_API_KEY?.trim() && process.env.EMAIL_FROM?.trim());
+  return Boolean(
+    process.env.ACADEMIC_EMAIL_ENABLED === "true" &&
+      process.env.BREVO_API_KEY?.trim() &&
+      process.env.EMAIL_FROM?.trim(),
+  );
 }
 
 function escapeHtml(value: string): string {

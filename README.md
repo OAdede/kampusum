@@ -109,7 +109,9 @@ Akademik e-posta doğrulamasını açmak için Brevo ücretsiz hesabından alın
 anahtarını `BREVO_API_KEY` alanına, Brevo'da doğrulanmış gönderici adresini
 `EMAIL_FROM` alanına ekleyin. Görünen gönderici adı isteğe bağlı olarak
 `EMAIL_FROM_NAME` ile değiştirilebilir. Bu kurulum özel alan adı satın almayı
-gerektirmez; ücretsiz planın günlük gönderim sınırı geçerlidir.
+gerektirmez; ücretsiz planın günlük gönderim sınırı geçerlidir. Sağlayıcı gerçek
+bir gönderimle doğrulandıktan sonra `ACADEMIC_EMAIL_ENABLED=true` yapılarak özellik
+kod değişikliği olmadan açılır; onay sürecinde `false` bırakılmalıdır.
 Doğrulama bağlantıları 30 dakika geçerlidir, tek kullanımlıktır ve veritabanında
 yalnızca SHA-256 özeti saklanır.
 
