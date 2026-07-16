@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -69,6 +70,8 @@ export async function PATCH(
         });
       }
     });
+    revalidatePath("/dashboard");
+    revalidatePath("/etkinlikler");
     return noStoreJson({ success: true });
   } catch (error) {
     console.error("Event update failed", error);
@@ -138,6 +141,8 @@ export async function DELETE(
         });
       }
     });
+    revalidatePath("/dashboard");
+    revalidatePath("/etkinlikler");
     return noStoreJson({ success: true, cancelled: event.createdById === viewer.id });
   } catch (error) {
     console.error("Event cancel failed", error);

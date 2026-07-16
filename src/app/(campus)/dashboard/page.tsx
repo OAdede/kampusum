@@ -9,6 +9,7 @@ import { CampusLinksCard } from "@/components/layout/CampusLinksCard";
 import { Badge } from "@/components/ui/badge";
 import { getCampusStarterPresence, getEventsPageData, getFeedPageData, getScheduleEntries } from "@/lib/campus-data";
 import { getCurrentCampusLinks } from "@/lib/campus-links";
+import { selectFeaturedEvent } from "@/lib/featured-event";
 
 export const metadata: Metadata = { title: "Bugün" };
 
@@ -25,11 +26,11 @@ export default async function DashboardPage({
     getCampusStarterPresence(),
     getCurrentCampusLinks(),
   ]);
-  const featuredEvent = eventData.events[0];
+  const featuredEvent = selectFeaturedEvent(eventData.events);
   const nextStop = schedule.find((entry) => entry.current) || schedule[0];
   const starterState = {
     feedEmpty: feed.posts.length === 0,
-    eventsEmpty: eventData.events.length === 0,
+    eventsEmpty: !featuredEvent,
     communitiesEmpty: !starterPresence.hasCommunities,
     resourcesEmpty: !starterPresence.hasResources,
     scheduleEmpty: schedule.length === 0,

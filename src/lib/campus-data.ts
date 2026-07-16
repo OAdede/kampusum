@@ -424,7 +424,12 @@ export async function getCampusSearchData(): Promise<CampusSearchData> {
       select: { id: true, title: true, courseCode: true, category: true },
     }),
     prisma.event.findMany({
-      where: { universityId: viewer.university.id, status: "ACTIVE", startsAt: { gte: new Date() } },
+      where: {
+        universityId: viewer.university.id,
+        status: "ACTIVE",
+        cancelledAt: null,
+        startsAt: { gte: new Date() },
+      },
       orderBy: { startsAt: "asc" },
       take: 12,
       select: { id: true, title: true, location: true, startsAt: true },
