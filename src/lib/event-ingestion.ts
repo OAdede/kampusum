@@ -74,7 +74,7 @@ function jsonPayload(value: Record<string, unknown>): Prisma.InputJsonObject {
 export async function enqueueDueEventSourceJobs(limit = 20): Promise<number> {
   const prisma = getPrisma();
   const sources = await prisma.eventSource.findMany({
-    where: { status: "ACTIVE", nextFetchAt: { lte: new Date() } },
+    where: { status: "ACTIVE", kind: { not: "SDU_JSON" }, nextFetchAt: { lte: new Date() } },
     orderBy: { nextFetchAt: "asc" },
     take: Math.min(Math.max(limit, 1), 50),
     select: { id: true, nextFetchAt: true },
