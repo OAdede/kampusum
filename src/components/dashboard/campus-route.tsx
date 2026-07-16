@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { localDateTimeToIso } from "@/lib/local-date-time";
 import type { ScheduleEntry } from "@/lib/mock-data";
 
 const accentClasses = {
@@ -39,6 +40,16 @@ export function CampusRoute({ entries, initialAddOpen = false }: CampusRouteProp
   const addScheduleItem = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const startsAt = localDateTimeToIso(String(form.get("startDate") || ""), String(form.get("startTime") || ""));
+    const endsAt = localDateTimeToIso(String(form.get("endDate") || ""), String(form.get("endTime") || ""));
+    if (!startsAt || !endsAt) {
+      toast.error("Başlangıç ve bitiş için tarih ile saati birlikte seç.");
+      return;
+    }
+    if (new Date(endsAt) <= new Date(startsAt)) {
+      toast.error("Bitiş zamanı başlangıçtan sonra olmalı.");
+      return;
+    }
     setSaving(true);
     try {
       const response = await fetch("/api/schedule", {
@@ -48,8 +59,8 @@ export function CampusRoute({ entries, initialAddOpen = false }: CampusRouteProp
           title: form.get("title"),
           code: form.get("code"),
           location: form.get("location"),
-          startsAt: new Date(String(form.get("startsAt"))).toISOString(),
-          endsAt: new Date(String(form.get("endsAt"))).toISOString(),
+          startsAt,
+          endsAt,
           kind: form.get("kind"),
           accent: form.get("accent"),
         }),
@@ -146,7 +157,7 @@ export function CampusRoute({ entries, initialAddOpen = false }: CampusRouteProp
               <div className="grid gap-2"><Label htmlFor="schedule-title">Başlık</Label><Input id="schedule-title" name="title" required minLength={2} maxLength={100} placeholder="Örn. Veri Yapıları" /></div>
               <div className="grid gap-4 sm:grid-cols-2"><div className="grid gap-2"><Label htmlFor="schedule-code">Ders kodu <span className="font-normal text-muted-foreground">(isteğe bağlı)</span></Label><Input id="schedule-code" name="code" maxLength={24} placeholder="BIL-204" /></div><div className="grid gap-2"><Label htmlFor="schedule-kind">Tür</Label><select id="schedule-kind" name="kind" defaultValue="CLASS" className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus:ring-2 focus:ring-ring/50"><option value="CLASS">Ders</option><option value="LAB">Laboratuvar</option><option value="EVENT">Etkinlik</option><option value="DEADLINE">Teslim</option></select></div></div>
               <div className="grid gap-2"><Label htmlFor="schedule-location">Konum</Label><Input id="schedule-location" name="location" required maxLength={120} placeholder="Bina, salon veya çevrim içi adres" /></div>
-              <div className="grid gap-4 sm:grid-cols-2"><div className="grid gap-2"><Label htmlFor="schedule-start">Başlangıç</Label><Input id="schedule-start" name="startsAt" type="datetime-local" required /></div><div className="grid gap-2"><Label htmlFor="schedule-end">Bitiş</Label><Input id="schedule-end" name="endsAt" type="datetime-local" required /></div></div>
+              <div className="grid gap-4 sm:grid-cols-2"><div className="grid gap-2"><Label htmlFor="schedule-start-date">Başlangıç tarihi</Label><Input id="schedule-start-date" name="startDate" type="date" required /></div><div className="grid gap-2"><Label htmlFor="schedule-start-time">Başlangıç saati</Label><Input id="schedule-start-time" name="startTime" type="time" defaultValue="09:00" required /></div><div className="grid gap-2"><Label htmlFor="schedule-end-date">Bitiş tarihi</Label><Input id="schedule-end-date" name="endDate" type="date" required /></div><div className="grid gap-2"><Label htmlFor="schedule-end-time">Bitiş saati</Label><Input id="schedule-end-time" name="endTime" type="time" defaultValue="10:00" required /></div></div>
               <div className="grid gap-2"><Label htmlFor="schedule-accent">Renk</Label><select id="schedule-accent" name="accent" defaultValue="blue" className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus:ring-2 focus:ring-ring/50"><option value="blue">Mavi</option><option value="mint">Nane</option><option value="saffron">Safran</option><option value="coral">Mercan</option></select></div>
             </div>
             <div className="mt-6 flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setAddOpen(false)}>Vazgeç</Button><Button type="submit" disabled={saving} className="font-extrabold">{saving && <LoaderCircle className="size-4 animate-spin" />}{saving ? "Ekleniyor…" : "Programa ekle"}</Button></div>

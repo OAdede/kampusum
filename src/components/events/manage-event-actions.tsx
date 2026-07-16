@@ -22,26 +22,36 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { localDateTimeParts, localDateTimeToIso } from "@/lib/local-date-time";
 import type { CampusEvent } from "@/lib/mock-data";
-
-function localDateTime(value?: string | null): string {
-  if (!value) return "";
-  const date = new Date(value);
-  const offset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-}
 
 export function ManageEventActions({ event }: { event: CampusEvent }) {
   const router = useRouter();
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const startParts = localDateTimeParts(event.startsAt);
+  const endParts = localDateTimeParts(event.endsAt);
 
   const update = async (formEvent: FormEvent<HTMLFormElement>) => {
     formEvent.preventDefault();
     const form = new FormData(formEvent.currentTarget);
-    const endsAt = String(form.get("endsAt") || "");
+    const startsAt = localDateTimeToIso(String(form.get("startDate") || ""), String(form.get("startTime") || ""));
+    const endDate = String(form.get("endDate") || "");
+    const endsAt = endDate ? localDateTimeToIso(endDate, String(form.get("endTime") || "")) : null;
     const capacity = String(form.get("capacity") || "");
+    if (!startsAt) {
+      toast.error("Başlangıç tarihi ve saatini birlikte seç.");
+      return;
+    }
+    if (endDate && !endsAt) {
+      toast.error("Bitiş tarihi seçildiğinde bitiş saati de gerekli.");
+      return;
+    }
+    if (endsAt && new Date(endsAt) <= new Date(startsAt)) {
+      toast.error("Bitiş zamanı başlangıçtan sonra olmalı.");
+      return;
+    }
     setSaving(true);
     try {
       const response = await fetch(`/api/events/${encodeURIComponent(event.id)}`, {
@@ -53,8 +63,8 @@ export function ManageEventActions({ event }: { event: CampusEvent }) {
           organizer: form.get("organizer"),
           category: event.category,
           location: form.get("location"),
-          startsAt: new Date(String(form.get("startsAt"))).toISOString(),
-          endsAt: endsAt ? new Date(endsAt).toISOString() : null,
+          startsAt,
+          endsAt,
           capacity: capacity ? Number(capacity) : null,
           coverColor: event.accent,
           tags: [],
@@ -108,7 +118,7 @@ export function ManageEventActions({ event }: { event: CampusEvent }) {
               <div className="grid gap-2"><Label htmlFor={`manage-event-title-${event.id}`}>Etkinlik adı</Label><Input id={`manage-event-title-${event.id}`} name="title" defaultValue={event.title} required minLength={3} maxLength={120} /></div>
               <div className="grid gap-2"><Label htmlFor={`manage-event-description-${event.id}`}>Açıklama</Label><Textarea id={`manage-event-description-${event.id}`} name="description" defaultValue={event.description} required minLength={10} maxLength={1500} className="min-h-28 resize-none" /></div>
               <div className="grid gap-4 sm:grid-cols-2"><div className="grid gap-2"><Label htmlFor={`manage-event-organizer-${event.id}`}>Düzenleyen</Label><Input id={`manage-event-organizer-${event.id}`} name="organizer" defaultValue={event.organizer} required /></div><div className="grid gap-2"><Label htmlFor={`manage-event-location-${event.id}`}>Konum</Label><Input id={`manage-event-location-${event.id}`} name="location" defaultValue={event.location} required /></div></div>
-              <div className="grid gap-4 sm:grid-cols-2"><div className="grid gap-2"><Label htmlFor={`manage-event-start-${event.id}`}>Başlangıç</Label><Input id={`manage-event-start-${event.id}`} name="startsAt" type="datetime-local" defaultValue={localDateTime(event.startsAt)} required /></div><div className="grid gap-2"><Label htmlFor={`manage-event-end-${event.id}`}>Bitiş</Label><Input id={`manage-event-end-${event.id}`} name="endsAt" type="datetime-local" defaultValue={localDateTime(event.endsAt)} /></div></div>
+              <div className="grid gap-4 sm:grid-cols-2"><div className="grid gap-2"><Label htmlFor={`manage-event-start-date-${event.id}`}>Başlangıç tarihi</Label><Input id={`manage-event-start-date-${event.id}`} name="startDate" type="date" defaultValue={startParts.date} required /></div><div className="grid gap-2"><Label htmlFor={`manage-event-start-time-${event.id}`}>Başlangıç saati</Label><Input id={`manage-event-start-time-${event.id}`} name="startTime" type="time" defaultValue={startParts.time} required /></div><div className="grid gap-2"><Label htmlFor={`manage-event-end-date-${event.id}`}>Bitiş tarihi <span className="font-normal text-muted-foreground">(isteğe bağlı)</span></Label><Input id={`manage-event-end-date-${event.id}`} name="endDate" type="date" defaultValue={endParts.date} /></div><div className="grid gap-2"><Label htmlFor={`manage-event-end-time-${event.id}`}>Bitiş saati</Label><Input id={`manage-event-end-time-${event.id}`} name="endTime" type="time" defaultValue={endParts.time} /></div></div>
               <div className="grid gap-2"><Label htmlFor={`manage-event-capacity-${event.id}`}>Kontenjan</Label><Input id={`manage-event-capacity-${event.id}`} name="capacity" type="number" min={1} max={10000} defaultValue={event.capacity || ""} placeholder="Sınırsız" /></div>
             </div>
             <DialogFooter className="mt-6"><Button type="button" variant="ghost" onClick={() => setEditOpen(false)}>Vazgeç</Button><Button type="submit" disabled={saving}>{saving && <LoaderCircle className="size-4 animate-spin" />}{saving ? "Kaydediliyor…" : "Değişiklikleri kaydet"}</Button></DialogFooter>

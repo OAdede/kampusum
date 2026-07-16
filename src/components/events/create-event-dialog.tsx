@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { localDateTimeToIso } from "@/lib/local-date-time";
 
 const categories = ["Akademik", "Kariyer", "Teknoloji", "Sosyal", "Spor", "Sanat", "Gönüllülük"];
 
@@ -20,9 +21,22 @@ export function CreateEventDialog({ initialOpen = false }: { initialOpen?: boole
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const startsAt = String(form.get("startsAt"));
-    const endsAt = String(form.get("endsAt") || "");
+    const startsAt = localDateTimeToIso(String(form.get("startDate") || ""), String(form.get("startTime") || ""));
+    const endDate = String(form.get("endDate") || "");
+    const endsAt = endDate ? localDateTimeToIso(endDate, String(form.get("endTime") || "")) : null;
     const capacity = String(form.get("capacity") || "");
+    if (!startsAt) {
+      toast.error("Başlangıç tarihi ve saatini birlikte seç.");
+      return;
+    }
+    if (endDate && !endsAt) {
+      toast.error("Bitiş tarihi seçildiğinde bitiş saati de gerekli.");
+      return;
+    }
+    if (endsAt && new Date(endsAt) <= new Date(startsAt)) {
+      toast.error("Bitiş zamanı başlangıçtan sonra olmalı.");
+      return;
+    }
     setSaving(true);
 
     try {
@@ -35,8 +49,8 @@ export function CreateEventDialog({ initialOpen = false }: { initialOpen?: boole
           organizer: form.get("organizer"),
           category: form.get("category"),
           location: form.get("location"),
-          startsAt: new Date(startsAt).toISOString(),
-          endsAt: endsAt ? new Date(endsAt).toISOString() : null,
+          startsAt,
+          endsAt,
           capacity: capacity ? Number(capacity) : null,
           coverColor: form.get("coverColor"),
           tags: [],
@@ -69,8 +83,10 @@ export function CreateEventDialog({ initialOpen = false }: { initialOpen?: boole
             </div>
             <div className="grid gap-2"><Label htmlFor="event-location">Konum</Label><Input id="event-location" name="location" required maxLength={180} placeholder="Kampüs, bina ve salon" /></div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="grid gap-2"><Label htmlFor="event-start">Başlangıç</Label><Input id="event-start" name="startsAt" type="datetime-local" required /></div>
-              <div className="grid gap-2"><Label htmlFor="event-end">Bitiş <span className="font-normal text-muted-foreground">(isteğe bağlı)</span></Label><Input id="event-end" name="endsAt" type="datetime-local" /></div>
+              <div className="grid gap-2"><Label htmlFor="event-start-date">Başlangıç tarihi</Label><Input id="event-start-date" name="startDate" type="date" required /></div>
+              <div className="grid gap-2"><Label htmlFor="event-start-time">Başlangıç saati</Label><Input id="event-start-time" name="startTime" type="time" defaultValue="12:00" required /></div>
+              <div className="grid gap-2"><Label htmlFor="event-end-date">Bitiş tarihi <span className="font-normal text-muted-foreground">(isteğe bağlı)</span></Label><Input id="event-end-date" name="endDate" type="date" /></div>
+              <div className="grid gap-2"><Label htmlFor="event-end-time">Bitiş saati</Label><Input id="event-end-time" name="endTime" type="time" defaultValue="13:00" /></div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid gap-2"><Label htmlFor="event-capacity">Kontenjan <span className="font-normal text-muted-foreground">(isteğe bağlı)</span></Label><Input id="event-capacity" name="capacity" type="number" min={1} max={10000} placeholder="Sınırsız" /></div>
