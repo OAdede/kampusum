@@ -20,6 +20,7 @@ interface FeedViewProps {
 
 export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSavedPostIds, initialCompose = false }: FeedViewProps) {
   const [posts, setPosts] = useState(initialPosts);
+  const [scopeFilter, setScopeFilter] = useState<"ALL" | "LOCAL" | "GLOBAL">("ALL");
   const [content, setContent] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [postType, setPostType] = useState<"UPDATE" | "QUESTION" | "RESOURCE">("UPDATE");
@@ -40,6 +41,11 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
     }
     return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
   }, [posts]);
+
+  const shownPosts = useMemo(
+    () => posts.filter((post) => scopeFilter === "ALL" || (post.scope || "LOCAL") === scopeFilter),
+    [posts, scopeFilter],
+  );
 
   const publish = async () => {
     const trimmed = content.trim();
@@ -83,6 +89,7 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
             imageUrl: uploaded?.fileUrl,
             canManage: true,
             membershipStatus: viewer.campusMembershipStatus,
+            scope: "LOCAL",
           };
 
       setPosts((current) => [post, ...current]);
@@ -138,8 +145,20 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
           </div>
         </section>
 
-        {posts.map((post, index) => <FeedPostCard key={post.id} post={post} imagePriority={index === 0} initialLikedPostIds={initialLikedPostIds} initialSavedPostIds={initialSavedPostIds} />)}
-        {posts.length === 0 && <section className="rounded-[22px] border border-dashed border-[#cfd7e4] bg-white/60 px-6 py-14 text-center"><Sparkles className="mx-auto size-8 text-[#9aa5b7]" /><h2 className="mt-3 font-heading text-lg font-bold text-[#33405a]">Kampüs akışı henüz boş</h2><p className="mx-auto mt-2 max-w-sm text-xs font-medium leading-5 text-[#7b879c]">Bir soru sorarak, duyuru paylaşarak veya yararlı bir kaynak önererek ilk katkıyı sen yapabilirsin.</p><Button type="button" onClick={() => textareaRef.current?.focus()} className="mt-4 rounded-xl text-xs font-extrabold"><MessageCircle className="size-4" />İlk paylaşımı yaz</Button></section>}
+        <div className="flex flex-wrap items-center gap-2 rounded-[18px] border border-[#dfe5ef] bg-white p-2" aria-label="Akış kapsamı">
+          {([
+            { value: "ALL", label: "Tümü" },
+            { value: "LOCAL", label: "Kampüsüm" },
+            { value: "GLOBAL", label: "Tüm Kampüsler" },
+          ] as const).map((option) => (
+            <button key={option.value} type="button" onClick={() => setScopeFilter(option.value)} aria-pressed={scopeFilter === option.value} className={`rounded-xl px-3.5 py-2 text-[11px] font-extrabold transition-colors ${scopeFilter === option.value ? "bg-[#13213c] text-white" : "text-[#63708a] hover:bg-[#f1f4f8]"}`}>
+              {option.label}
+            </button>
+          ))}
+        </div>
+
+        {shownPosts.map((post, index) => <FeedPostCard key={post.id} post={post} imagePriority={index === 0} initialLikedPostIds={initialLikedPostIds} initialSavedPostIds={initialSavedPostIds} />)}
+        {shownPosts.length === 0 && <section className="rounded-[22px] border border-dashed border-[#cfd7e4] bg-white/60 px-6 py-14 text-center"><Sparkles className="mx-auto size-8 text-[#9aa5b7]" /><h2 className="mt-3 font-heading text-lg font-bold text-[#33405a]">{scopeFilter === "GLOBAL" ? "Henüz kampüsler arası paylaşım yok" : "Kampüs akışı henüz boş"}</h2><p className="mx-auto mt-2 max-w-sm text-xs font-medium leading-5 text-[#7b879c]">{scopeFilter === "GLOBAL" ? "Kariyer, staj ve ortak rehberler yayınlandığında burada görünür." : "Bir soru sorarak, duyuru paylaşarak veya yararlı bir kaynak önererek ilk katkıyı sen yapabilirsin."}</p>{scopeFilter !== "GLOBAL" && <Button type="button" onClick={() => textareaRef.current?.focus()} className="mt-4 rounded-xl text-xs font-extrabold"><MessageCircle className="size-4" />İlk paylaşımı yaz</Button>}</section>}
       </div>
 
       <aside className="hidden space-y-4 lg:block">

@@ -72,6 +72,7 @@ function readableFileSize(bytes: number): string {
 
 export function ResourceLibrary({ initialOpen = false, initialResources, initialSavedIds, viewerName }: ResourceLibraryProps) {
   const [resources, setResources] = useState(initialResources);
+  const [scopeFilter, setScopeFilter] = useState<"ALL" | "LOCAL" | "GLOBAL">("ALL");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("Tümü");
   const [open, setOpen] = useState(initialOpen);
@@ -87,10 +88,11 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
     const normalized = query.toLocaleLowerCase("tr-TR");
     return resources.filter((resource) => {
       const matchesFilter = filter === "Tümü" || resource.category === filter;
+      const matchesScope = scopeFilter === "ALL" || (resource.scope || "LOCAL") === scopeFilter;
       const haystack = `${resource.title} ${resource.courseCode} ${resource.author} ${resource.tags.join(" ")}`.toLocaleLowerCase("tr-TR");
-      return matchesFilter && haystack.includes(normalized);
+      return matchesFilter && matchesScope && haystack.includes(normalized);
     });
-  }, [filter, query, resources]);
+  }, [filter, query, resources, scopeFilter]);
 
   const resetDialog = (nextOpen: boolean) => {
     setOpen(nextOpen);
@@ -242,6 +244,7 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
         url: form.url || uploaded?.fileUrl,
         rawCategory: categoryMap[form.category],
         canManage: true,
+        scope: "LOCAL",
       };
 
       setResources((current) => [item, ...current]);
@@ -265,6 +268,14 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
       </div>
 
       <div className="mb-5 flex flex-wrap gap-2">
+        {([
+          { value: "ALL", label: "Tümü" },
+          { value: "LOCAL", label: "Kampüsüm" },
+          { value: "GLOBAL", label: "Tüm Kampüsler" },
+        ] as const).map((option) => (
+          <Button key={option.value} variant={scopeFilter === option.value ? "default" : "outline"} size="sm" onClick={() => setScopeFilter(option.value)} aria-pressed={scopeFilter === option.value} className="h-9 rounded-xl px-3.5 text-[11px] font-extrabold">{option.label}</Button>
+        ))}
+        <span className="mx-1 hidden h-9 w-px bg-[#dfe5ef] sm:block" aria-hidden="true" />
         {filters.map((item) => (
           <Button key={item} variant={filter === item ? "default" : "outline"} size="sm" onClick={() => setFilter(item)} className="h-9 rounded-xl px-3.5 text-[11px] font-extrabold">{item}</Button>
         ))}
@@ -279,7 +290,7 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
               <div className="flex items-start gap-4">
                 <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${isLink ? "bg-[#e5f6ee] text-[#2d8a62]" : "bg-[#e8efff] text-[#2457d6]"}`}>{isLink ? <Link2 className="size-5" /> : <FileText className="size-5" />}</span>
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2"><Badge variant="secondary" className="h-5 rounded-md px-1.5 font-mono text-[9px]">{resource.courseCode}</Badge><span className="text-[9px] font-bold uppercase tracking-wider text-[#8792a6]">{resource.category}</span></div>
+                  <div className="flex flex-wrap items-center gap-2"><Badge variant="secondary" className="h-5 rounded-md px-1.5 font-mono text-[9px]">{resource.courseCode}</Badge><span className="text-[9px] font-bold uppercase tracking-wider text-[#8792a6]">{resource.category}</span>{resource.scope === "GLOBAL" && <span className="rounded-md bg-[#e8efff] px-1.5 py-1 font-mono text-[8px] font-bold uppercase tracking-wider text-[#2457d6]">Tüm Kampüsler</span>}</div>
                   <h2 className="mt-2 text-balance font-heading text-[16px] font-bold leading-5 tracking-[-0.025em] text-[#13213c]">{resource.title}</h2>
                 </div>
                 <Button variant="ghost" size="icon" disabled={pendingResourceId === resource.id} onClick={() => void changeBookmark(resource.id, isSaved)} className={`-mr-2 -mt-2 size-9 rounded-xl ${isSaved ? "text-[#2457d6]" : "text-[#8290a6]"}`}>{pendingResourceId === resource.id ? <LoaderCircle className="size-4 animate-spin" /> : <Bookmark className={`size-4 ${isSaved ? "fill-current" : ""}`} />}<span className="sr-only">Kaydet</span></Button>

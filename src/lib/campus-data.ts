@@ -137,6 +137,7 @@ export async function getFeedPageData(): Promise<{
         imageUrl: post.imageUrl || undefined,
         canManage: post.author.id === viewer.id,
         membershipStatus: post.author.campusMembershipStatus,
+        scope: post.scope,
       };
     }),
     likedPostIds: likes.map((item) => item.postId),
@@ -198,6 +199,7 @@ export async function getEventsPageData(): Promise<{
       endsAt: event.endsAt?.toISOString() || null,
       cancelled: Boolean(event.cancelledAt),
       canManage: event.createdById === viewer.id,
+      scope: event.scope,
     })),
     rsvpIds: rsvps.map((item) => item.eventId),
   };
@@ -307,6 +309,7 @@ export async function getResourcesPageData(): Promise<{
       url: resource.fileUrl || resource.url || undefined,
       rawCategory: resource.category,
       canManage: resource.ownerId === viewer.id,
+      scope: resource.scope,
     })),
     savedIds: bookmarks.map((item) => item.resourceId),
   };

@@ -44,4 +44,28 @@ export const globalStarterResources = [
     tags: ["Erasmus", "Yurt dışı"],
     sourceName: "European Commission",
   },
+  {
+    sourceKey: "global-national-internship-programme",
+    title: "Ulusal Staj Programı Başvuru Merkezi",
+    description: "Kamu kurumları ve gönüllü özel sektör işverenlerindeki staj fırsatlarını takip etmek ve başvuru adımlarına ulaşmak için resmî Kariyer Kapısı.",
+    url: "https://kariyerkapisi.cbiko.gov.tr/",
+    tags: ["Staj", "Kariyer"],
+    sourceName: "T.C. Cumhurbaşkanlığı İnsan Kaynakları Ofisi",
+  },
+  {
+    sourceKey: "global-tubitak-2209a",
+    title: "TÜBİTAK 2209-A Öğrenci Araştırma Desteği",
+    description: "Ön lisans ve lisans öğrencilerinin akademik danışman eşliğinde hazırladığı araştırma projelerine yönelik resmî program koşulları ve başvuru bilgileri.",
+    url: "https://tubitak.gov.tr/tr/burslar/lisans-onlisans/destek-programlari/2209-universite-ogrencileri-arastirma-projeleri-destekleme-programi",
+    tags: ["Araştırma", "Proje desteği"],
+    sourceName: "TÜBİTAK",
+  },
+  {
+    sourceKey: "global-european-solidarity-corps",
+    title: "Avrupa Dayanışma Programı Fırsatları",
+    description: "Avrupa'daki gönüllülük, dayanışma ve gençlik projelerini doğrudan Avrupa Gençlik Portalı üzerinden inceleyebileceğin resmî fırsat merkezi.",
+    url: "https://youth.europa.eu/solidarity/",
+    tags: ["Gönüllülük", "Yurt dışı"],
+    sourceName: "European Youth Portal",
+  },
 ] as const;
