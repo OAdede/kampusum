@@ -1,8 +1,25 @@
 import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { getCommunitiesPageData } from "@/lib/campus-data";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { communityInputSchema } from "@/lib/validators";
+import { communityInputSchema, entityIdSchema } from "@/lib/validators";
 import { requireCampusViewer } from "@/lib/viewer";
+
+export async function GET(request: Request) {
+  const viewer = await requireCampusViewer();
+  if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
+  const rateLimit = await checkRateLimit(`${viewer.id}:communities:read`, 120, 60_000);
+  if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
+  const cursorValue = new URL(request.url).searchParams.get("cursor");
+  const cursor = cursorValue ? entityIdSchema.safeParse(cursorValue) : null;
+  if (cursor && !cursor.success) return noStoreJson({ error: "Topluluk imleci geçersiz." }, { status: 400 });
+  try {
+    return noStoreJson({ success: true, data: await getCommunitiesPageData({ cursor: cursor?.data, limit: 24 }) });
+  } catch (error) {
+    console.error("Community pagination failed", error);
+    return noStoreJson({ error: "Toplulukların devamı yüklenemedi." }, { status: 500 });
+  }
+}
 
 export async function POST(request: Request) {
   const viewer = await requireCampusViewer();

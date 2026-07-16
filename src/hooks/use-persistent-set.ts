@@ -2,24 +2,39 @@
 
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 
-const STORAGE_EVENT = "kampusum-storage";
+type Store = { listeners: Set<() => void> };
+
+const stores = new Map<string, Store>();
+let storageListenerReady = false;
+
+function getStore(key: string): Store {
+  const existing = stores.get(key);
+  if (existing) return existing;
+  const store = { listeners: new Set<() => void>() };
+  stores.set(key, store);
+  return store;
+}
+
+function notify(key: string) {
+  for (const listener of getStore(key).listeners) listener();
+}
+
+function ensureStorageListener() {
+  if (storageListenerReady) return;
+  storageListenerReady = true;
+  window.addEventListener("storage", (event) => {
+    if (event.key) notify(event.key);
+  });
+}
 
 export function usePersistentSet(storageKey: string, initialItems: string[] = []) {
   const initialSerialized = JSON.stringify([...new Set(initialItems)]);
   const subscribe = useCallback((onStoreChange: () => void) => {
-    const handleCustomEvent = (event: Event) => {
-      const detail = (event as CustomEvent<{ key: string }>).detail;
-      if (detail?.key === storageKey) onStoreChange();
-    };
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key === storageKey) onStoreChange();
-    };
-
-    window.addEventListener(STORAGE_EVENT, handleCustomEvent);
-    window.addEventListener("storage", handleStorage);
+    ensureStorageListener();
+    const store = getStore(storageKey);
+    store.listeners.add(onStoreChange);
     return () => {
-      window.removeEventListener(STORAGE_EVENT, handleCustomEvent);
-      window.removeEventListener("storage", handleStorage);
+      store.listeners.delete(onStoreChange);
     };
   }, [storageKey]);
 
@@ -32,7 +47,7 @@ export function usePersistentSet(storageKey: string, initialItems: string[] = []
   useEffect(() => {
     if (window.localStorage.getItem(storageKey) === initialSerialized) return;
     window.localStorage.setItem(storageKey, initialSerialized);
-    window.dispatchEvent(new CustomEvent(STORAGE_EVENT, { detail: { key: storageKey } }));
+    notify(storageKey);
   }, [initialSerialized, storageKey]);
   const items = useMemo(() => {
     try {
@@ -48,7 +63,7 @@ export function usePersistentSet(storageKey: string, initialItems: string[] = []
       if (next.has(id)) next.delete(id);
       else next.add(id);
       window.localStorage.setItem(storageKey, JSON.stringify([...next]));
-      window.dispatchEvent(new CustomEvent(STORAGE_EVENT, { detail: { key: storageKey } }));
+      notify(storageKey);
     },
     [items, storageKey],
   );

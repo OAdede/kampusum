@@ -45,6 +45,7 @@ interface ResourceLibraryProps {
   initialOpen?: boolean;
   initialResources: ResourceItem[];
   initialSavedIds: string[];
+  initialNextCursor: string | null;
   viewerName: string;
 }
 
@@ -70,8 +71,11 @@ function readableFileSize(bytes: number): string {
     : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-export function ResourceLibrary({ initialOpen = false, initialResources, initialSavedIds, viewerName }: ResourceLibraryProps) {
+export function ResourceLibrary({ initialOpen = false, initialResources, initialSavedIds, initialNextCursor, viewerName }: ResourceLibraryProps) {
   const [resources, setResources] = useState(initialResources);
+  const [savedIds, setSavedIds] = useState(initialSavedIds);
+  const [nextCursor, setNextCursor] = useState(initialNextCursor);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [scopeFilter, setScopeFilter] = useState<"ALL" | "LOCAL" | "GLOBAL">("ALL");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("Tümü");
@@ -81,7 +85,7 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
   const [isSaving, setIsSaving] = useState(false);
   const [pendingResourceId, setPendingResourceId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { items: saved, toggle: toggleSaved } = usePersistentSet("kampusum-resources", initialSavedIds);
+  const { items: saved, toggle: toggleSaved } = usePersistentSet("kampusum-resources", savedIds);
   const { upload, isUploading, progress } = useResourceUpload();
 
   const shown = useMemo(() => {
@@ -211,6 +215,7 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
         courseCode: form.courseCode,
         category: categoryMap[form.category],
         fileUrl: uploaded?.fileUrl,
+        storedObjectId: uploaded?.storedObjectId,
         fileName: uploaded?.fileName,
         fileSize: uploaded?.fileSize,
         mimeType: uploaded?.mimeType,
@@ -254,6 +259,29 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
       toast.error(error instanceof Error ? error.message : "Kaynak kaydedilemedi.");
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const loadMore = async () => {
+    if (!nextCursor || isLoadingMore) return;
+    setIsLoadingMore(true);
+    try {
+      const response = await fetch(`/api/resources?cursor=${encodeURIComponent(nextCursor)}`, { cache: "no-store" });
+      const payload = (await response.json()) as {
+        error?: string;
+        data?: { resources: ResourceItem[]; savedIds: string[]; nextCursor: string | null };
+      };
+      if (!response.ok || !payload.data) throw new Error(payload.error || "Kaynakların devamı yüklenemedi.");
+      setResources((current) => {
+        const known = new Set(current.map((item) => item.id));
+        return [...current, ...payload.data!.resources.filter((item) => !known.has(item.id))];
+      });
+      setSavedIds((current) => [...new Set([...current, ...payload.data!.savedIds])]);
+      setNextCursor(payload.data.nextCursor);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Kaynakların devamı yüklenemedi.");
+    } finally {
+      setIsLoadingMore(false);
     }
   };
 
@@ -308,6 +336,13 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
 
       {shown.length === 0 && <div className="rounded-[24px] border border-dashed border-[#cfd7e4] bg-white/60 px-6 py-16 text-center"><BookOpenText className="mx-auto size-8 text-[#9aa5b7]" /><p className="mt-3 text-sm font-bold text-[#33405a]">{resources.length === 0 ? "Kampüs kütüphanesi henüz boş" : "Bu aramayla eşleşen kaynak yok."}</p>{resources.length === 0 && <><p className="mx-auto mt-2 max-w-sm text-xs font-medium leading-5 text-[#7b879c]">Kendi hazırladığın notu, sunumu veya yararlı bir bağlantıyı paylaşarak ilk rafı sen doldurabilirsin.</p><Button onClick={() => setOpen(true)} className="mt-4 rounded-xl text-xs font-extrabold"><Plus className="size-4" />İlk kaynağı paylaş</Button></>}</div>}
 
+      {nextCursor && (
+        <Button type="button" variant="outline" onClick={() => void loadMore()} disabled={isLoadingMore} className="mt-5 w-full rounded-xl bg-white py-5 text-xs font-extrabold">
+          {isLoadingMore && <LoaderCircle className="size-4 animate-spin" />}
+          {isLoadingMore ? "Yükleniyor…" : "Daha fazla kaynak yükle"}
+        </Button>
+      )}
+
       <Dialog open={open} onOpenChange={resetDialog}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-[24px] sm:max-w-[560px]">
           <form onSubmit={submit}>
@@ -330,7 +365,7 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
                 <button type="button" onClick={() => fileInputRef.current?.click()} className="mt-2 flex w-full flex-col items-center rounded-2xl border border-dashed border-[#bfc9d9] bg-[#f7f9fc] px-5 py-6 text-center transition-colors hover:border-[#2457d6] hover:bg-[#f1f5ff]">
                   <span className="grid size-10 place-items-center rounded-xl bg-[#e8efff] text-[#2457d6]"><UploadCloud className="size-5" /></span>
                   <span className="mt-3 text-xs font-extrabold text-[#33405a]">{file ? file.name : "Dosya seç veya buraya bırak"}</span>
-                  <span className="mt-1 text-[10px] font-semibold text-[#8792a6]">PDF, DOCX, PPTX, TXT veya görsel · en fazla 10 MB</span>
+                  <span className="mt-1 text-[10px] font-semibold text-[#8792a6]">PDF, DOCX, PPTX, TXT veya görsel · en fazla 4 MB</span>
                 </button>
                 <input ref={fileInputRef} type="file" className="sr-only" accept=".pdf,.docx,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp" onChange={(event) => setFile(event.target.files?.[0] || null)} />
               </div>

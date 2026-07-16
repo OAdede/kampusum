@@ -2,6 +2,7 @@ import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { noStoreJson, rateLimitedJson } from "@/lib/api";
 import { getR2ClientForServer, isR2Configured } from "@/lib/r2";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { isCampusFileKeyAllowed } from "@/lib/tenant-security";
 import { requireCampusViewer } from "@/lib/viewer";
 
@@ -12,6 +13,7 @@ export async function GET(
   const viewer = await requireCampusViewer();
   if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
   if (!isR2Configured()) return noStoreJson({ error: "Dosya depolama servisi kullanılamıyor." }, { status: 503 });
+  if (!hasDatabaseConfig()) return noStoreJson({ error: "Dosya kaydı kullanılamıyor." }, { status: 503 });
 
   const segments = (await params).key;
   if (!isCampusFileKeyAllowed(viewer.university.slug, segments)) {
@@ -21,10 +23,21 @@ export async function GET(
   const rateLimit = await checkRateLimit(`${viewer.id}:files:read`, 180, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
 
+  const key = segments.join("/");
+  const storedObject = await getPrisma().storedObject.findFirst({
+    where: {
+      key,
+      universityId: viewer.university.id,
+      status: "ACTIVE",
+    },
+    select: { id: true },
+  });
+  if (!storedObject) return noStoreJson({ error: "Dosya bulunamadı." }, { status: 404 });
+
   try {
     const object = await getR2ClientForServer().send(new GetObjectCommand({
       Bucket: process.env.R2_BUCKET_NAME!,
-      Key: segments.join("/"),
+      Key: key,
     }));
     if (!object.Body) return noStoreJson({ error: "Dosya bulunamadı." }, { status: 404 });
 

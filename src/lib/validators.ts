@@ -22,8 +22,7 @@ const storedFileUrlSchema = z
   .refine(
     (value) =>
       value.startsWith("/api/demo-files/") ||
-      value.startsWith("/api/files/") ||
-      value.startsWith("https://"),
+      value.startsWith("/api/files/"),
     "Dosya bağlantısı güvenli değil.",
   );
 
@@ -46,8 +45,9 @@ export const resourceInputSchema = z
     category: z.enum(["NOTE", "SLIDE", "EXAM", "BOOK", "LINK", "OTHER"]),
     url: z.union([httpUrlSchema, z.literal("")]).optional(),
     fileUrl: storedFileUrlSchema.optional(),
+    storedObjectId: entityIdSchema.optional(),
     fileName: z.string().trim().max(180).optional(),
-    fileSize: z.number().int().positive().max(10 * 1024 * 1024).optional(),
+    fileSize: z.number().int().positive().max(4 * 1024 * 1024).optional(),
     mimeType: z.string().trim().max(120).optional(),
     tags: z.array(z.string().trim().min(1).max(32)).max(6).default([]),
     rightsConfirmed: z.literal(true),
@@ -130,6 +130,7 @@ export const postInputSchema = z
     content: z.string().trim().min(3, "Paylaşım en az 3 karakter olmalı.").max(2000),
     type: z.enum(["UPDATE", "QUESTION", "RESOURCE"]).default("UPDATE"),
     imageUrl: storedFileUrlSchema.optional(),
+    storedObjectId: entityIdSchema.optional(),
     tags: z.array(z.string().trim().min(1).max(32)).max(6).default([]),
   })
   .strict();

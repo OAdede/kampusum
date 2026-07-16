@@ -94,7 +94,7 @@ export function ModerationQueue({ initialItems }: { initialItems: ModerationQueu
                 <h2 className="mt-3 font-heading text-lg font-bold text-[#13213c]">{item.subjectLabel}</h2>
                 <p className="mt-2 max-w-3xl text-sm leading-6 text-[#536078]">{item.subjectPreview}</p>
               </div>
-              <time className="font-mono text-[11px] text-[#8792a6]" dateTime={item.createdAt}>{new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.createdAt))}</time>
+              <time className="font-mono text-[11px] text-[#8792a6]" dateTime={item.createdAt}>{new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(new Date(item.createdAt))}</time>
             </div>
             <div className="mt-4 rounded-2xl bg-[#f5f7fb] p-4">
               <p className="text-xs font-bold text-[#33405a]">Bildiren: {item.reporter}</p>

@@ -123,6 +123,7 @@ enum AccountDeletionStep {
 enum BackgroundJobType {
   ACCOUNT_DELETION
   EVENT_SOURCE_FETCH
+  FILE_DELETE
 }
 
 enum BackgroundJobStatus {
@@ -130,6 +131,18 @@ enum BackgroundJobStatus {
   RUNNING
   SUCCEEDED
   DEAD_LETTER
+}
+
+enum StoredObjectStatus {
+  PENDING
+  ACTIVE
+  REVOKED
+  DELETED
+}
+
+enum StoredObjectPurpose {
+  POST_IMAGE
+  RESOURCE
 }
 
 enum ContentStatus {
@@ -281,6 +294,7 @@ model User {
   academicEmailVerification AcademicEmailVerification?
   verifications             UserVerification[]
   deletionRequest           AccountDeletionRequest?
+  storedObjects             StoredObject[]
 
   @@unique([universityId, studentNo])
   @@index([universityId])
@@ -329,6 +343,7 @@ model University {
   links             UniversityLink[]
   eventSources      EventSource[]
   eventCandidates   EventCandidate[]
+  storedObjects     StoredObject[]
 
   @@index([name])
   @@map("universities")
@@ -387,30 +402,32 @@ model RateLimitBucket {
 }
 
 model Post {
-  id           String        @id @default(cuid())
-  authorId     String
-  universityId String?
-  scope        ContentScope  @default(LOCAL)
-  sourceKey    String?       @unique
-  sourceName   String?
-  sourceUrl    String?
-  type         PostType      @default(UPDATE)
-  content      String        @db.Text
-  imageUrl     String?
-  tags         String[]      @default([])
-  likeCount    Int           @default(0)
-  replyCount   Int           @default(0)
-  status       ContentStatus @default(ACTIVE)
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id             String        @id @default(cuid())
+  authorId       String
+  universityId   String?
+  scope          ContentScope  @default(LOCAL)
+  sourceKey      String?       @unique
+  sourceName     String?
+  sourceUrl      String?
+  type           PostType      @default(UPDATE)
+  content        String        @db.Text
+  imageUrl       String?
+  storedObjectId String?       @unique
+  tags           String[]      @default([])
+  likeCount      Int           @default(0)
+  replyCount     Int           @default(0)
+  status         ContentStatus @default(ACTIVE)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
-  author     User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  university University?      @relation(fields: [universityId], references: [id], onDelete: Cascade)
-  likes      PostLike[]
-  bookmarks  PostBookmark[]
-  replies    PostReply[]
-  reports    ContentReport[]  @relation("ReportedPost")
-  evidence   ReportEvidence[] @relation("EvidencePost")
+  author       User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  university   University?      @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  likes        PostLike[]
+  bookmarks    PostBookmark[]
+  replies      PostReply[]
+  reports      ContentReport[]  @relation("ReportedPost")
+  evidence     ReportEvidence[] @relation("EvidencePost")
+  storedObject StoredObject?    @relation("PostStoredObject", fields: [storedObjectId], references: [id], onDelete: SetNull)
 
   @@index([authorId, createdAt])
   @@index([universityId, createdAt])
@@ -477,6 +494,7 @@ model Resource {
   courseCode        String?
   url               String?
   fileUrl           String?
+  storedObjectId    String?          @unique
   fileName          String?
   fileSize          Int?
   mimeType          String?
@@ -487,17 +505,45 @@ model Resource {
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
 
-  owner      User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  university University?      @relation(fields: [universityId], references: [id], onDelete: Cascade)
-  bookmarks  Bookmark[]
-  reports    ContentReport[]  @relation("ReportedResource")
-  evidence   ReportEvidence[] @relation("EvidenceResource")
+  owner        User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  university   University?      @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  bookmarks    Bookmark[]
+  reports      ContentReport[]  @relation("ReportedResource")
+  evidence     ReportEvidence[] @relation("EvidenceResource")
+  storedObject StoredObject?    @relation("ResourceStoredObject", fields: [storedObjectId], references: [id], onDelete: SetNull)
 
   @@index([ownerId, createdAt])
   @@index([universityId, createdAt])
   @@index([scope, createdAt])
   @@index([courseCode])
   @@map("resources")
+}
+
+model StoredObject {
+  id           String              @id @default(cuid())
+  key          String              @unique
+  ownerId      String
+  universityId String
+  purpose      StoredObjectPurpose
+  status       StoredObjectStatus  @default(PENDING)
+  fileName     String
+  fileSize     Int
+  mimeType     String
+  activatedAt  DateTime?
+  revokedAt    DateTime?
+  deletedAt    DateTime?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  owner      User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  university University @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  post       Post?      @relation("PostStoredObject")
+  resource   Resource?  @relation("ResourceStoredObject")
+
+  @@index([ownerId, status])
+  @@index([universityId, status])
+  @@index([status, revokedAt])
+  @@map("stored_objects")
 }
 
 model Bookmark {
@@ -906,24 +952,26 @@ model EventCandidate {
 }
 
 model ReportEvidence {
-  id             String            @id @default(cuid())
-  reportId       String            @unique
-  subjectType    ReportSubjectType
-  subjectId      String
-  authorId       String?
-  postId         String?
-  replyId        String?
-  resourceId     String?
-  eventId        String?
-  communityId    String?
-  messageId      String?
-  reportedUserId String?
-  schemaVersion  Int               @default(1)
-  snapshot       Json
-  context        Json
-  contentHash    String
-  capturedAt     DateTime          @default(now())
-  retentionUntil DateTime?
+  id                 String            @id @default(cuid())
+  reportId           String            @unique
+  subjectType        ReportSubjectType
+  subjectId          String
+  authorId           String?
+  postId             String?
+  replyId            String?
+  resourceId         String?
+  eventId            String?
+  communityId        String?
+  messageId          String?
+  reportedUserId     String?
+  schemaVersion      Int               @default(1)
+  snapshot           Json
+  context            Json
+  contentHash        String
+  integritySignature String?
+  signatureVersion   Int               @default(1)
+  capturedAt         DateTime          @default(now())
+  retentionUntil     DateTime?
 
   report       ContentReport  @relation(fields: [reportId], references: [id], onDelete: Restrict)
   author       User?          @relation("EvidenceAuthor", fields: [authorId], references: [id], onDelete: SetNull)

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Hash, ImagePlus, Link2, MessageCircle, Send, Sparkles, X } from "lucide-react";
+import { Hash, ImagePlus, Link2, LoaderCircle, MessageCircle, Send, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { FeedPostCard } from "@/components/dashboard/feed-post-card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -15,11 +15,16 @@ interface FeedViewProps {
   initialPosts: FeedPost[];
   initialLikedPostIds: string[];
   initialSavedPostIds: string[];
+  initialNextCursor: string | null;
   initialCompose?: boolean;
 }
 
-export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSavedPostIds, initialCompose = false }: FeedViewProps) {
+export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSavedPostIds, initialNextCursor, initialCompose = false }: FeedViewProps) {
   const [posts, setPosts] = useState(initialPosts);
+  const [likedPostIds, setLikedPostIds] = useState(initialLikedPostIds);
+  const [savedPostIds, setSavedPostIds] = useState(initialSavedPostIds);
+  const [nextCursor, setNextCursor] = useState(initialNextCursor);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [scopeFilter, setScopeFilter] = useState<"ALL" | "LOCAL" | "GLOBAL">("ALL");
   const [content, setContent] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -57,7 +62,7 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
     setIsPublishing(true);
     try {
       const tags = tagText.split(/[,\s]+/).map((tag) => tag.replace(/^#/, "").trim()).filter(Boolean).slice(0, 6);
-      const uploaded = imageFile ? await upload(imageFile) : null;
+      const uploaded = imageFile ? await upload(imageFile, "POST_IMAGE") : null;
       const response = await fetch("/api/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -65,6 +70,7 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
           content: trimmed,
           type: postType,
           imageUrl: uploaded?.fileUrl,
+          storedObjectId: uploaded?.storedObjectId,
           tags,
         }),
       });
@@ -109,6 +115,37 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
   const insertLink = () => {
     setContent((current) => `${current}${current && !current.endsWith(" ") ? " " : ""}https://`);
     window.setTimeout(() => textareaRef.current?.focus(), 0);
+  };
+
+  const loadMore = async () => {
+    if (!nextCursor || isLoadingMore) return;
+    setIsLoadingMore(true);
+    try {
+      const response = await fetch(`/api/feed?cursor=${encodeURIComponent(nextCursor)}`, {
+        cache: "no-store",
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        data?: {
+          posts: FeedPost[];
+          likedPostIds: string[];
+          savedPostIds: string[];
+          nextCursor: string | null;
+        };
+      };
+      if (!response.ok || !payload.data) throw new Error(payload.error || "Akışın devamı yüklenemedi.");
+      setPosts((current) => {
+        const known = new Set(current.map((post) => post.id));
+        return [...current, ...payload.data!.posts.filter((post) => !known.has(post.id))];
+      });
+      setLikedPostIds((current) => [...new Set([...current, ...payload.data!.likedPostIds])]);
+      setSavedPostIds((current) => [...new Set([...current, ...payload.data!.savedPostIds])]);
+      setNextCursor(payload.data.nextCursor);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Akışın devamı yüklenemedi.");
+    } finally {
+      setIsLoadingMore(false);
+    }
   };
 
   return (
@@ -157,7 +194,13 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
           ))}
         </div>
 
-        {shownPosts.map((post, index) => <FeedPostCard key={post.id} post={post} imagePriority={index === 0} initialLikedPostIds={initialLikedPostIds} initialSavedPostIds={initialSavedPostIds} />)}
+        {shownPosts.map((post, index) => <FeedPostCard key={post.id} post={post} imagePriority={index === 0} initialLikedPostIds={likedPostIds} initialSavedPostIds={savedPostIds} />)}
+        {nextCursor && (
+          <Button type="button" variant="outline" onClick={() => void loadMore()} disabled={isLoadingMore} className="w-full rounded-xl border-[#d7deea] bg-white py-5 text-xs font-extrabold">
+            {isLoadingMore && <LoaderCircle className="size-4 animate-spin" />}
+            {isLoadingMore ? "Yükleniyor…" : "Daha fazla gönderi yükle"}
+          </Button>
+        )}
         {shownPosts.length === 0 && <section className="rounded-[22px] border border-dashed border-[#cfd7e4] bg-white/60 px-6 py-14 text-center"><Sparkles className="mx-auto size-8 text-[#9aa5b7]" /><h2 className="mt-3 font-heading text-lg font-bold text-[#33405a]">{scopeFilter === "GLOBAL" ? "Henüz kampüsler arası paylaşım yok" : "Kampüs akışı henüz boş"}</h2><p className="mx-auto mt-2 max-w-sm text-xs font-medium leading-5 text-[#7b879c]">{scopeFilter === "GLOBAL" ? "Kariyer, staj ve ortak rehberler yayınlandığında burada görünür." : "Bir soru sorarak, duyuru paylaşarak veya yararlı bir kaynak önererek ilk katkıyı sen yapabilirsin."}</p>{scopeFilter !== "GLOBAL" && <Button type="button" onClick={() => textareaRef.current?.focus()} className="mt-4 rounded-xl text-xs font-extrabold"><MessageCircle className="size-4" />İlk paylaşımı yaz</Button>}</section>}
       </div>
 

@@ -1,5 +1,7 @@
 export const FILE_CONSTRAINTS = {
-  maxSize: 10 * 1024 * 1024,
+  // Vercel Functions reject request bodies above 4.5 MB. Keep room for
+  // multipart framing while preserving server-side content validation.
+  maxSize: 4 * 1024 * 1024,
   extensions: [
     ".pdf",
     ".docx",
@@ -44,7 +46,7 @@ export function validateFileMetadata(file: FileMetadata): FileValidationResult {
   }
 
   if (file.size > FILE_CONSTRAINTS.maxSize) {
-    return { valid: false, error: "Dosya boyutu 10 MB sınırını aşıyor." };
+    return { valid: false, error: "Dosya boyutu 4 MB sınırını aşıyor." };
   }
 
   const extension = `.${file.name.split(".").pop()?.toLowerCase()}`;
@@ -61,6 +63,18 @@ export function validateFileMetadata(file: FileMetadata): FileValidationResult {
 
 function hasBytes(bytes: Uint8Array, signature: readonly number[], offset = 0): boolean {
   return signature.every((value, index) => bytes[offset + index] === value);
+}
+
+function hasSafeOfficeArchiveStructure(bytes: Uint8Array, extension: string): boolean {
+  const archiveText = new TextDecoder("latin1").decode(bytes);
+  const requiredFolder = extension === ".docx" ? "word/" : "ppt/";
+  const suspiciousEntry = /(?:^|\/)[^/]+\.(?:exe|dll|com|scr|js|jse|vbs|vbe|cmd|bat|ps1|msi)(?:$|[\0\r\n])/i;
+  return (
+    archiveText.includes("[Content_Types].xml") &&
+    archiveText.includes("_rels/.rels") &&
+    archiveText.includes(requiredFolder) &&
+    !suspiciousEntry.test(archiveText)
+  );
 }
 
 export function validateFileContent(
@@ -82,7 +96,8 @@ export function validateFileContent(
     ([".docx", ".pptx"].includes(extension) &&
       (hasBytes(bytes, [0x50, 0x4b, 0x03, 0x04]) ||
         hasBytes(bytes, [0x50, 0x4b, 0x05, 0x06]) ||
-        hasBytes(bytes, [0x50, 0x4b, 0x07, 0x08]))) ||
+        hasBytes(bytes, [0x50, 0x4b, 0x07, 0x08])) &&
+      hasSafeOfficeArchiveStructure(bytes, extension)) ||
     ([".txt", ".md"].includes(extension) && !bytes.slice(0, 4096).includes(0));
 
   return valid

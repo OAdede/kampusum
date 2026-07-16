@@ -11,13 +11,16 @@ async function parseContext(params: Promise<{ conversationId: string }>) {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ conversationId: string }> },
 ) {
   const viewer = await requireCampusViewer();
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
   const conversationId = await parseContext(params);
   if (!conversationId.success) return noStoreJson({ error: conversationId.error.issues[0]?.message }, { status: 400 });
+  const beforeValue = new URL(request.url).searchParams.get("before");
+  const before = beforeValue ? entityIdSchema.safeParse(beforeValue) : null;
+  if (before && !before.success) return noStoreJson({ error: "Mesaj imleci geçersiz." }, { status: 400 });
 
   if (!hasDatabaseConfig() || viewer.id === "demo-student") {
     const state = await getDemoState();
@@ -35,7 +38,7 @@ export async function GET(
         read: Boolean(message.readAt),
         deleted: Boolean(message.deletedAt),
       }));
-    return noStoreJson({ success: true, demo: true, data: messages });
+    return noStoreJson({ success: true, demo: true, data: messages, nextCursor: null });
   }
 
   try {
@@ -44,12 +47,16 @@ export async function GET(
     const rows = await getPrisma().directMessage.findMany({
       where: { conversationId: access.id },
       orderBy: { createdAt: "desc" },
-      take: 100,
+      take: 101,
+      ...(before?.data ? { cursor: { id: before.data }, skip: 1 } : {}),
       select: { id: true, senderId: true, body: true, status: true, readAt: true, deletedAt: true, createdAt: true },
     });
+    const hasMore = rows.length > 100;
+    const page = hasMore ? rows.slice(0, 100) : rows;
+    const nextCursor = hasMore ? page.at(-1)?.id || null : null;
     return noStoreJson({
       success: true,
-      data: rows.reverse().map((message) => ({
+      data: [...page].reverse().map((message) => ({
         id: message.id,
         senderId: message.senderId || "deleted-user",
         body: message.status === "ACTIVE" && !message.deletedAt ? message.body : "",
@@ -57,6 +64,7 @@ export async function GET(
         read: Boolean(message.readAt),
         deleted: message.status !== "ACTIVE" || Boolean(message.deletedAt),
       })),
+      nextCursor,
     });
   } catch (error) {
     console.error("Conversation messages read failed", error);

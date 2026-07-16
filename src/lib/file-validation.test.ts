@@ -18,14 +18,14 @@ describe("validateFileMetadata", () => {
     ).toMatchObject({ valid: false });
   });
 
-  it("rejects files over 10 MB", () => {
+  it("rejects files over 4 MB", () => {
     expect(
       validateFileMetadata({
         name: "buyuk.pdf",
         size: FILE_CONSTRAINTS.maxSize + 1,
         type: "application/pdf",
       }).error,
-    ).toContain("10 MB");
+    ).toContain("4 MB");
   });
 
   it("checks both extension and MIME type", () => {
@@ -62,6 +62,16 @@ describe("validateFileContent", () => {
         name: "notlar.pdf",
         size: 4,
         type: "application/pdf",
+      }),
+    ).toMatchObject({ valid: false });
+  });
+
+  it("rejects a generic ZIP renamed as an Office document", () => {
+    expect(
+      validateFileContent(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00]), {
+        name: "notlar.docx",
+        size: 5,
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       }),
     ).toMatchObject({ valid: false });
   });

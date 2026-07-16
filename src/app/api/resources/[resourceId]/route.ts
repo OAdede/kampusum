@@ -2,7 +2,7 @@ import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
 import { updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { deleteFromR2, isR2Configured, r2KeyFromProtectedUrl } from "@/lib/r2";
+import { revokeStoredObject } from "@/lib/stored-objects";
 import { entityIdSchema, resourceUpdateSchema } from "@/lib/validators";
 import { requireCampusViewer } from "@/lib/viewer";
 
@@ -80,15 +80,14 @@ export async function DELETE(
     if (hasDatabaseConfig() && viewer.id !== "demo-student") {
       const resource = await getPrisma().resource.findFirst({
         where: { id: resourceId.data, universityId: viewer.university.id, status: "ACTIVE" },
-        select: { ownerId: true, fileUrl: true },
+        select: { ownerId: true, storedObjectId: true },
       });
       if (!resource) return noStoreJson({ error: "Kaynak bulunamadı." }, { status: 404 });
       const isModerator = viewer.systemRole !== "STUDENT";
       if (resource.ownerId !== viewer.id && !isModerator) return noStoreJson({ error: "Bu kaynağı kaldıramazsın." }, { status: 403 });
 
-      const key = r2KeyFromProtectedUrl(resource.fileUrl);
-      if (key && isR2Configured()) await deleteFromR2(key);
       await getPrisma().$transaction(async (tx) => {
+        await revokeStoredObject(tx, resource.storedObjectId);
         await tx.resource.update({ where: { id: resourceId.data }, data: { status: "REMOVED", fileUrl: null } });
         if (isModerator && resource.ownerId !== viewer.id) {
           await tx.moderationAction.create({

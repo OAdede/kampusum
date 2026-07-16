@@ -3,6 +3,7 @@ import { runDueBackgroundJobs } from "@/lib/background-jobs";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { enqueueDueEventSourceJobs } from "@/lib/event-ingestion";
 import { hasDatabaseConfig } from "@/lib/prisma";
+import { logServerEvent } from "@/lib/observability";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -14,11 +15,17 @@ export async function GET(request: Request) {
   if (!hasDatabaseConfig()) return noStoreJson({ error: "Database is not configured." }, { status: 503 });
 
   try {
-    const enqueued = await enqueueDueEventSourceJobs(20);
-    const processed = await runDueBackgroundJobs({ types: ["EVENT_SOURCE_FETCH"], limit: 10 });
+    const enqueued = await enqueueDueEventSourceJobs(50);
+    const processed = await runDueBackgroundJobs({
+      types: ["EVENT_SOURCE_FETCH"],
+      limit: 25,
+      concurrency: 3,
+      timeBudgetMs: 52_000,
+    });
+    logServerEvent("info", "cron.fetch_events.completed", { enqueued, ...processed });
     return noStoreJson({ success: true, data: { enqueued, ...processed } });
   } catch (error) {
-    console.error("Event cron failed", error);
+    logServerEvent("error", "cron.fetch_events.failed", {}, error);
     return noStoreJson({ error: "Event import jobs could not be processed." }, { status: 500 });
   }
 }

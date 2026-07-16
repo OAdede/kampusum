@@ -1,6 +1,7 @@
 import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { revokeStoredObject } from "@/lib/stored-objects";
 import { moderationInputSchema } from "@/lib/validators";
 import { requireCampusViewer } from "@/lib/viewer";
 
@@ -37,37 +38,37 @@ export async function PATCH(request: Request) {
     return noStoreJson({ error: "Profil bildiriminde yalnızca ihlal yok veya hesabı kısıtla kararı verilebilir." }, { status: 400 });
   }
 
-  const subjectWhere = {
-    id: report.subjectId,
-    OR: [
-      { scope: "LOCAL" as const, universityId: viewer.university.id },
-      { scope: "GLOBAL" as const, universityId: null },
-    ],
-  };
+  const subjectScopeWhere = viewer.systemRole === "ADMIN"
+    ? {
+        OR: [
+          { scope: "LOCAL" as const, universityId: viewer.university.id },
+          { scope: "GLOBAL" as const, universityId: null },
+        ],
+      }
+    : { scope: "LOCAL" as const, universityId: viewer.university.id };
+  const subjectWhere = { id: report.subjectId, ...subjectScopeWhere };
   let owner: { id: string; role: "STUDENT" | "MODERATOR" | "ADMIN" } | null = null;
   let subjectExists = false;
+  let subjectStoredObjectId: string | null = null;
   if (report.subjectType === "POST") {
-    const value = await prisma.post.findFirst({ where: subjectWhere, select: { author: { select: { id: true, role: true } } } });
+    const value = await prisma.post.findFirst({ where: subjectWhere, select: { storedObjectId: true, author: { select: { id: true, role: true } } } });
     owner = value?.author || null;
+    subjectStoredObjectId = value?.storedObjectId || null;
     subjectExists = Boolean(value);
   } else if (report.subjectType === "REPLY") {
     const value = await prisma.postReply.findFirst({
       where: {
         id: report.subjectId,
-        post: {
-          OR: [
-            { scope: "LOCAL", universityId: viewer.university.id },
-            { scope: "GLOBAL", universityId: null },
-          ],
-        },
+        post: subjectScopeWhere,
       },
       select: { author: { select: { id: true, role: true } } },
     });
     owner = value?.author || null;
     subjectExists = Boolean(value);
   } else if (report.subjectType === "RESOURCE") {
-    const value = await prisma.resource.findFirst({ where: subjectWhere, select: { owner: { select: { id: true, role: true } } } });
+    const value = await prisma.resource.findFirst({ where: subjectWhere, select: { storedObjectId: true, owner: { select: { id: true, role: true } } } });
     owner = value?.owner || null;
+    subjectStoredObjectId = value?.storedObjectId || null;
     subjectExists = Boolean(value);
   } else if (report.subjectType === "EVENT") {
     const value = await prisma.event.findFirst({ where: subjectWhere, select: { createdBy: { select: { id: true, role: true } } } });
@@ -130,12 +131,27 @@ export async function PATCH(request: Request) {
   try {
     await prisma.$transaction(async (tx) => {
       if (contentStatus && subjectExists) {
+        if (contentStatus === "REMOVED") {
+          await revokeStoredObject(tx, subjectStoredObjectId);
+        }
         if (report.subjectType === "POST") {
-          await tx.post.update({ where: { id: report.subjectId }, data: { status: contentStatus } });
+          await tx.post.update({
+            where: { id: report.subjectId },
+            data: {
+              status: contentStatus,
+              ...(contentStatus === "REMOVED" ? { imageUrl: null } : {}),
+            },
+          });
         } else if (report.subjectType === "REPLY") {
           await tx.postReply.update({ where: { id: report.subjectId }, data: { status: contentStatus } });
         } else if (report.subjectType === "RESOURCE") {
-          await tx.resource.update({ where: { id: report.subjectId }, data: { status: contentStatus } });
+          await tx.resource.update({
+            where: { id: report.subjectId },
+            data: {
+              status: contentStatus,
+              ...(contentStatus === "REMOVED" ? { fileUrl: null } : {}),
+            },
+          });
         } else if (report.subjectType === "EVENT") {
           await tx.event.update({ where: { id: report.subjectId }, data: { status: contentStatus } });
         } else if (report.subjectType === "COMMUNITY") {

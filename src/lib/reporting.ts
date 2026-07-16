@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 
 import type { Prisma, ReportSubjectType } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
@@ -34,6 +34,34 @@ export class ReportSubjectError extends Error {
 
 function evidenceHash(snapshot: Prisma.InputJsonObject, context: Prisma.InputJsonObject): string {
   return createHash("sha256").update(JSON.stringify({ snapshot, context })).digest("hex");
+}
+
+function evidenceSignature(input: {
+  subjectType: ReportSubjectType;
+  subjectId: string;
+  contentHash: string;
+  capturedAt: Date;
+}): string {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret) throw new Error("AUTH_SECRET is required for evidence integrity.");
+  return createHmac("sha256", secret)
+    .update(`v1:${input.subjectType}:${input.subjectId}:${input.contentHash}:${input.capturedAt.toISOString()}`)
+    .digest("hex");
+}
+
+export async function cleanupExpiredReportEvidence(limit = 250): Promise<number> {
+  const prisma = getPrisma();
+  const expired = await prisma.reportEvidence.findMany({
+    where: { retentionUntil: { lte: new Date() } },
+    orderBy: { retentionUntil: "asc" },
+    take: Math.min(Math.max(limit, 1), 1000),
+    select: { id: true },
+  });
+  if (!expired.length) return 0;
+  const deleted = await prisma.reportEvidence.deleteMany({
+    where: { id: { in: expired.map((item) => item.id) } },
+  });
+  return deleted.count;
 }
 
 function contentScopeWhere(universityId: string) {
@@ -198,6 +226,14 @@ export async function createReportWithEvidence(viewer: CampusViewer, input: Repo
     if (existing) throw new ReportSubjectError("Bu içerik için bildirimin zaten inceleniyor.", 409);
 
     const evidence = await captureEvidence(tx, viewer, input);
+    const capturedAt = new Date();
+    const contentHash = evidenceHash(evidence.snapshot, evidence.context);
+    const integritySignature = evidenceSignature({
+      subjectType: input.subjectType as ReportSubjectType,
+      subjectId: input.subjectId,
+      contentHash,
+      capturedAt,
+    });
     const report = await tx.contentReport.create({
       data: {
         reporterId: viewer.id,
@@ -215,7 +251,10 @@ export async function createReportWithEvidence(viewer: CampusViewer, input: Repo
             ...evidence.subjectRelations,
             snapshot: evidence.snapshot,
             context: evidence.context,
-            contentHash: evidenceHash(evidence.snapshot, evidence.context),
+            contentHash,
+            integritySignature,
+            signatureVersion: 1,
+            capturedAt,
             retentionUntil: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
           },
         },

@@ -54,6 +54,10 @@ function safeFileName(fileName: string): string {
   return `${base || "kaynak"}${extension}`;
 }
 
+export function protectedR2Url(key: string): string {
+  return `/api/files/${key.split("/").map(encodeURIComponent).join("/")}`;
+}
+
 export async function uploadToR2(
   bytes: Uint8Array,
   metadata: FileMetadata,
@@ -80,8 +84,7 @@ export async function uploadToR2(
     }),
   );
 
-  const protectedPath = key.split("/").map(encodeURIComponent).join("/");
-  return { fileUrl: `/api/files/${protectedPath}`, key };
+  return { fileUrl: protectedR2Url(key), key };
 }
 
 export function getR2ClientForServer(): S3Client {

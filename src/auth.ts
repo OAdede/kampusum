@@ -20,7 +20,7 @@ export function isDemoModeEnabled(): boolean {
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: hasDatabaseConfig() ? createLazyPrismaAdapter() : undefined,
-  session: { strategy: "jwt" },
+  session: { strategy: hasDatabaseConfig() ? "database" : "jwt" },
   pages: { signIn: "/giris" },
   providers: [LinkedIn],
   trustHost: true,
@@ -29,9 +29,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user?.id) token.sub = user.id;
       return token;
     },
-    session({ session, token }) {
-      if (session.user && token.sub) {
-        session.user.id = token.sub;
+    session({ session, token, user }) {
+      const userId = user?.id || token?.sub;
+      if (session.user && userId) {
+        session.user.id = userId;
       }
       return session;
     },

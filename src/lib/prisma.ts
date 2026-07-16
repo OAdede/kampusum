@@ -27,10 +27,6 @@ export function getPrisma(): PrismaClient {
     { schema: postgresSchemaFromConnectionString(connectionString) },
   );
   const client = new PrismaClient({ adapter });
-
-  if (process.env.NODE_ENV !== "production") {
-    globalForPrisma.campusPrisma = client;
-  }
-
-  return client;
+  globalForPrisma.campusPrisma = client;
+  return globalForPrisma.campusPrisma;
 }

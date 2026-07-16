@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { auth, isDemoModeEnabled, isLinkedInConfigured } from "@/auth";
 import { getDemoState } from "@/lib/demo-store";
 import { getE2ETestUserId } from "@/lib/e2e-test-auth";
@@ -98,22 +99,30 @@ async function loadDatabaseViewer(
   };
 }
 
-export async function getCurrentViewer(): Promise<Viewer | null> {
+async function loadCurrentViewer(): Promise<Viewer | null> {
   const e2eUserId = await getE2ETestUserId();
   if (e2eUserId) return loadDatabaseViewer(e2eUserId, {}, true);
 
   if (isLinkedInConfigured()) {
     const session = await auth();
     if (session?.user?.id) {
-      return loadDatabaseViewer(session.user.id, session.user, false);
+      return loadDatabaseViewer(
+        session.user.id,
+        session.user,
+        hasDatabaseConfig(),
+      );
     }
   }
 
   return isDemoModeEnabled() ? (await getDemoState()).profile : null;
 }
 
+export const getCurrentViewer = cache(loadCurrentViewer);
+
 export async function requireApiViewer(): Promise<Viewer | null> {
-  return getCurrentViewer();
+  const viewer = await getCurrentViewer();
+  if (!viewer || viewer.accountStatus !== "ACTIVE") return null;
+  return viewer;
 }
 
 export async function requireCampusViewer(): Promise<CampusViewer | null> {

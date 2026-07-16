@@ -52,17 +52,52 @@ export function Topbar({ viewer, dateLabel, searchData, notificationData, unread
 
   useEffect(() => {
     let active = true;
-    const refresh = async () => {
-      try {
-        const response = await fetch("/api/messages/unread", { cache: "no-store" });
-        const payload = (await response.json()) as { count?: number };
-        if (active && response.ok && typeof payload.count === "number") setMessageUnreadCount(payload.count);
-      } catch { /* Keep the last known count when the network is temporarily unavailable. */ }
+    let timer: number | undefined;
+    let failures = 0;
+    let controller: AbortController | null = null;
+    const schedule = (delay: number) => {
+      if (!active) return;
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(() => void refresh(), delay);
     };
-    const onMessagesRead = () => void refresh();
+    const refresh = async () => {
+      if (!active) return;
+      controller?.abort();
+      controller = new AbortController();
+      try {
+        const response = await fetch("/api/messages/unread", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const payload = (await response.json()) as { count?: number };
+        if (!response.ok || typeof payload.count !== "number") throw new Error("Unread count failed.");
+        if (active) setMessageUnreadCount(payload.count);
+        failures = 0;
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === "AbortError")) failures += 1;
+      } finally {
+        schedule(document.visibilityState === "visible"
+          ? Math.min(20_000 * 2 ** failures, 120_000)
+          : 120_000);
+      }
+    };
+    const onMessagesRead = () => {
+      if (timer) window.clearTimeout(timer);
+      void refresh();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") onMessagesRead();
+    };
     window.addEventListener("kampusum:messages-read", onMessagesRead);
-    const timer = window.setInterval(() => void refresh(), 20_000);
-    return () => { active = false; window.removeEventListener("kampusum:messages-read", onMessagesRead); window.clearInterval(timer); };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    schedule(20_000);
+    return () => {
+      active = false;
+      controller?.abort();
+      if (timer) window.clearTimeout(timer);
+      window.removeEventListener("kampusum:messages-read", onMessagesRead);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, []);
 
   const markAllRead = async (open: boolean) => {

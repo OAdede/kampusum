@@ -12,11 +12,11 @@ export default async function CommunitiesPage({
   searchParams: Promise<{ yeni?: string | string[] }>;
 }) {
   const params = await searchParams;
-  const { communities, joinedIds } = await getCommunitiesPageData();
+  const { communities, joinedIds, nextCursor } = await getCommunitiesPageData();
   return (
     <>
       <PageHeader eyebrow="Öğrenci toplulukları" title="İnsanını bul" description="İlgine göre toplulukları keşfet, yaklaşan buluşmalarını gör ve kampüste birlikte üretmeye başla." action={<CreateCommunityDialog initialOpen={params.yeni === "1"} />} />
-      <CommunitiesView communities={communities} initialJoinedIds={joinedIds} />
+      <CommunitiesView communities={communities} initialJoinedIds={joinedIds} initialNextCursor={nextCursor} />
     </>
   );
 }

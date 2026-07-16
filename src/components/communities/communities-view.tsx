@@ -21,12 +21,17 @@ const accentClasses = {
 interface CommunitiesViewProps {
   communities: Community[];
   initialJoinedIds: string[];
+  initialNextCursor: string | null;
 }
 
-export function CommunitiesView({ communities, initialJoinedIds }: CommunitiesViewProps) {
+export function CommunitiesView({ communities: initialCommunities, initialJoinedIds, initialNextCursor }: CommunitiesViewProps) {
+  const [communities, setCommunities] = useState(initialCommunities);
+  const [joinedIds, setJoinedIds] = useState(initialJoinedIds);
+  const [nextCursor, setNextCursor] = useState(initialNextCursor);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [query, setQuery] = useState("");
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const { items: joined, toggle } = usePersistentSet("kampusum-communities", initialJoinedIds);
+  const { items: joined, toggle } = usePersistentSet("kampusum-communities", joinedIds);
   const shown = useMemo(() => {
     const normalized = query.toLocaleLowerCase("tr-TR");
     return communities.filter((community) => `${community.name} ${community.category}`.toLocaleLowerCase("tr-TR").includes(normalized));
@@ -51,9 +56,38 @@ export function CommunitiesView({ communities, initialJoinedIds }: CommunitiesVi
     }
   };
 
+  const loadMore = async () => {
+    if (!nextCursor || isLoadingMore) return;
+    setIsLoadingMore(true);
+    try {
+      const response = await fetch(`/api/communities?cursor=${encodeURIComponent(nextCursor)}`, { cache: "no-store" });
+      const payload = (await response.json()) as {
+        error?: string;
+        data?: { communities: Community[]; joinedIds: string[]; nextCursor: string | null };
+      };
+      if (!response.ok || !payload.data) throw new Error(payload.error || "Toplulukların devamı yüklenemedi.");
+      setCommunities((current) => {
+        const known = new Set(current.map((item) => item.id));
+        return [...current, ...payload.data!.communities.filter((item) => !known.has(item.id))];
+      });
+      setJoinedIds((current) => [...new Set([...current, ...payload.data!.joinedIds])]);
+      setNextCursor(payload.data.nextCursor);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Toplulukların devamı yüklenemedi.");
+    } finally {
+      setIsLoadingMore(false);
+    }
+  };
+
   return (
     <div>
       <div className="relative mb-5 max-w-md"><Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#8490a5]" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Topluluk veya alan ara" className="h-11 rounded-xl bg-white pl-10" /></div>
+      {nextCursor && (
+        <Button type="button" variant="outline" onClick={() => void loadMore()} disabled={isLoadingMore} className="mb-5 w-full rounded-xl bg-white py-5 text-xs font-extrabold">
+          {isLoadingMore && <LoaderCircle className="size-4 animate-spin" />}
+          {isLoadingMore ? "Yükleniyor…" : "Daha fazla topluluk yükle"}
+        </Button>
+      )}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {shown.map((community) => {
           const isJoined = joined.has(community.id);

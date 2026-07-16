@@ -7,6 +7,17 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { entityIdSchema } from "@/lib/validators";
 import { requireCampusViewer } from "@/lib/viewer";
 
+class RsvpError extends Error {
+  constructor(message: string, readonly status: 404 | 409) {
+    super(message);
+    this.name = "RsvpError";
+  }
+}
+
+function isSerializableConflict(error: unknown): boolean {
+  return Boolean(error && typeof error === "object" && "code" in error && error.code === "P2034");
+}
+
 async function changeRsvp(eventIdValue: string, attending: boolean) {
   const viewer = await requireCampusViewer();
   if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
@@ -17,32 +28,48 @@ async function changeRsvp(eventIdValue: string, attending: boolean) {
 
   try {
     if (hasDatabaseConfig() && viewer.id !== "demo-student") {
-      const event = await getPrisma().event.findFirst({
-        where: {
-          id: eventId.data,
-          status: "ACTIVE",
-          publicationStatus: "PUBLISHED",
-          cancelledAt: null,
-          ...visibleContentScopeWhere(viewer.university.id),
-        },
-        select: { id: true, startsAt: true, capacity: true, _count: { select: { attendees: true } } },
-      });
-      if (!event) return noStoreJson({ error: "Etkinlik bulunamadı." }, { status: 404 });
-      const existing = await getPrisma().eventRsvp.findUnique({
-        where: { userId_eventId: { userId: viewer.id, eventId: eventId.data } },
-      });
-      if (attending && !existing) {
-        if (event.startsAt <= new Date()) {
-          return noStoreJson({ error: "Başlamış bir etkinliğe yeni katılım eklenemez." }, { status: 409 });
+      const prisma = getPrisma();
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          await prisma.$transaction(async (tx) => {
+            const event = await tx.event.findFirst({
+              where: {
+                id: eventId.data,
+                status: "ACTIVE",
+                publicationStatus: "PUBLISHED",
+                cancelledAt: null,
+                ...visibleContentScopeWhere(viewer.university.id),
+              },
+              select: {
+                id: true,
+                startsAt: true,
+                capacity: true,
+                _count: { select: { attendees: true } },
+              },
+            });
+            if (!event) throw new RsvpError("Etkinlik bulunamadı.", 404);
+            const existing = await tx.eventRsvp.findUnique({
+              where: { userId_eventId: { userId: viewer.id, eventId: eventId.data } },
+            });
+            if (attending && !existing) {
+              if (event.startsAt <= new Date()) {
+                throw new RsvpError("Başlamış bir etkinliğe yeni katılım eklenemez.", 409);
+              }
+              if (event.capacity && event._count.attendees >= event.capacity) {
+                throw new RsvpError("Etkinlik kontenjanı dolu.", 409);
+              }
+              await tx.eventRsvp.create({ data: { userId: viewer.id, eventId: eventId.data } });
+            } else if (!attending && existing) {
+              await tx.eventRsvp.delete({
+                where: { userId_eventId: { userId: viewer.id, eventId: eventId.data } },
+              });
+            }
+          }, { isolationLevel: "Serializable" });
+          break;
+        } catch (error) {
+          if (isSerializableConflict(error) && attempt < 2) continue;
+          throw error;
         }
-        if (event.capacity && event._count.attendees >= event.capacity) {
-          return noStoreJson({ error: "Etkinlik kontenjanı dolu." }, { status: 409 });
-        }
-        await getPrisma().eventRsvp.create({ data: { userId: viewer.id, eventId: eventId.data } });
-      } else if (!attending && existing) {
-        await getPrisma().eventRsvp.delete({
-          where: { userId_eventId: { userId: viewer.id, eventId: eventId.data } },
-        });
       }
     } else {
       if (!campusEvents.some((item) => item.id === eventId.data)) {
@@ -57,6 +84,9 @@ async function changeRsvp(eventIdValue: string, attending: boolean) {
     }
     return noStoreJson({ success: true, attending });
   } catch (error) {
+    if (error instanceof RsvpError) {
+      return noStoreJson({ error: error.message }, { status: error.status });
+    }
     console.error("Event RSVP mutation failed", error);
     return noStoreJson({ error: "Katılım durumu güncellenemedi." }, { status: 500 });
   }

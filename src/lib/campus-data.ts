@@ -74,10 +74,11 @@ function campusRoleLabel(
   return membershipStatus === "SELF_DECLARED" ? `${label} beyanı` : label;
 }
 
-export async function getFeedPageData(): Promise<{
+export async function getFeedPageData(options: { cursor?: string; limit?: number } = {}): Promise<{
   posts: FeedPost[];
   likedPostIds: string[];
   savedPostIds: string[];
+  nextCursor: string | null;
 }> {
   const viewer = await getCurrentViewer();
   if (viewer?.id === "demo-student" || (viewer && !hasDatabaseConfig())) {
@@ -86,10 +87,11 @@ export async function getFeedPageData(): Promise<{
       posts: state.posts,
       likedPostIds: state.likedPostIds,
       savedPostIds: state.savedPostIds,
+      nextCursor: null,
     };
   }
   if (!viewer?.university || !viewer.onboardingCompleted) {
-    return { posts: [], likedPostIds: [], savedPostIds: [] };
+    return { posts: [], likedPostIds: [], savedPostIds: [], nextCursor: null };
   }
 
   const prisma = getPrisma();
@@ -100,8 +102,9 @@ export async function getFeedPageData(): Promise<{
   const hiddenUserIds = blocks.map((block) =>
     block.blockerId === viewer.id ? block.blockedId : block.blockerId,
   );
-  const { items: posts } = await getHybridPostPage({ id: viewer.id, university: { id: viewer.university.id } }, {
-    limit: 50,
+  const { items: posts, nextCursor } = await getHybridPostPage({ id: viewer.id, university: { id: viewer.university.id } }, {
+    limit: options.limit || 20,
+    cursor: options.cursor,
     hiddenAuthorIds: hiddenUserIds,
   });
   const postIds = posts.map((post) => post.id);
@@ -142,6 +145,7 @@ export async function getFeedPageData(): Promise<{
     }),
     likedPostIds: likes.map((item) => item.postId),
     savedPostIds: saves.map((item) => item.postId),
+    nextCursor,
   };
 }
 
@@ -205,28 +209,34 @@ export async function getEventsPageData(): Promise<{
   };
 }
 
-export async function getCommunitiesPageData(): Promise<{
+export async function getCommunitiesPageData(options: { cursor?: string; limit?: number } = {}): Promise<{
   communities: Community[];
   joinedIds: string[];
+  nextCursor: string | null;
 }> {
   const viewer = await getCurrentViewer();
   if (viewer?.id === "demo-student" || (viewer && !hasDatabaseConfig())) {
     const state = await getDemoState();
-    return { communities, joinedIds: state.communityIds };
+    return { communities, joinedIds: state.communityIds, nextCursor: null };
   }
   if (!viewer?.university || !viewer.onboardingCompleted) {
-    return { communities: [], joinedIds: [] };
+    return { communities: [], joinedIds: [], nextCursor: null };
   }
 
   const prisma = getPrisma();
-  const [items, memberships] = await Promise.all([
-    prisma.community.findMany({
-      where: { universityId: viewer.university.id, status: "ACTIVE" },
-      orderBy: { memberCount: "desc" },
-      take: 100,
-    }),
-    prisma.communityMember.findMany({ where: { userId: viewer.id }, select: { communityId: true } }),
-  ]);
+  const limit = Math.min(Math.max(options.limit || 24, 1), 50);
+  const rows = await prisma.community.findMany({
+    where: { universityId: viewer.university.id, status: "ACTIVE" },
+    orderBy: [{ memberCount: "desc" }, { id: "desc" }],
+    take: limit + 1,
+    ...(options.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),
+  });
+  const hasMore = rows.length > limit;
+  const items = hasMore ? rows.slice(0, limit) : rows;
+  const memberships = await prisma.communityMember.findMany({
+    where: { userId: viewer.id, communityId: { in: items.map((item) => item.id) } },
+    select: { communityId: true },
+  });
 
   return {
     communities: items.map((community) => ({
@@ -241,6 +251,7 @@ export async function getCommunitiesPageData(): Promise<{
       canManage: community.createdById === viewer.id,
     })),
     joinedIds: memberships.map((item) => item.communityId),
+    nextCursor: hasMore ? items.at(-1)?.id || null : null,
   };
 }
 
@@ -263,22 +274,23 @@ function fileLabel(fileName: string | null, fileSize: number | null): string {
   return `${extension} · ${size}`;
 }
 
-export async function getResourcesPageData(): Promise<{
+export async function getResourcesPageData(options: { cursor?: string; limit?: number } = {}): Promise<{
   resources: ResourceItem[];
   savedIds: string[];
+  nextCursor: string | null;
 }> {
   const viewer = await getCurrentViewer();
   if (viewer?.id === "demo-student" || (viewer && !hasDatabaseConfig())) {
     const state = await getDemoState();
-    return { resources: state.resources.length ? state.resources : resourceItems, savedIds: state.resourceBookmarkIds };
+    return { resources: state.resources.length ? state.resources : resourceItems, savedIds: state.resourceBookmarkIds, nextCursor: null };
   }
   if (!viewer?.university || !viewer.onboardingCompleted) {
-    return { resources: [], savedIds: [] };
+    return { resources: [], savedIds: [], nextCursor: null };
   }
 
   const prisma = getPrisma();
-  const [items, bookmarks] = await Promise.all([
-    prisma.resource.findMany({
+  const limit = Math.min(Math.max(options.limit || 24, 1), 50);
+  const rows = await prisma.resource.findMany({
       where: {
         status: "ACTIVE",
         OR: [
@@ -286,12 +298,17 @@ export async function getResourcesPageData(): Promise<{
           { scope: "GLOBAL", universityId: null },
         ],
       },
-      orderBy: { createdAt: "desc" },
-      take: 100,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: limit + 1,
+      ...(options.cursor ? { cursor: { id: options.cursor }, skip: 1 } : {}),
       include: { owner: { select: { name: true } } },
-    }),
-    prisma.bookmark.findMany({ where: { userId: viewer.id }, select: { resourceId: true } }),
-  ]);
+    });
+  const hasMore = rows.length > limit;
+  const items = hasMore ? rows.slice(0, limit) : rows;
+  const bookmarks = await prisma.bookmark.findMany({
+    where: { userId: viewer.id, resourceId: { in: items.map((item) => item.id) } },
+    select: { resourceId: true },
+  });
 
   return {
     resources: items.map((resource) => ({
@@ -312,6 +329,7 @@ export async function getResourcesPageData(): Promise<{
       scope: resource.scope,
     })),
     savedIds: bookmarks.map((item) => item.resourceId),
+    nextCursor: hasMore ? items.at(-1)?.id || null : null,
   };
 }
 

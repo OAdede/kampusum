@@ -18,7 +18,7 @@ export default async function ResourcesPage({
   return (
     <>
       <PageHeader eyebrow="Ortak kütüphane" title="Bilgi paylaştıkça büyür" description="Ders notlarını, sunumları, çıkmış soruları ve yararlı bağlantıları bölüm arkadaşlarınla paylaş." />
-      <ResourceLibrary initialOpen={params.yeni === "1"} initialResources={data.resources} initialSavedIds={data.savedIds} viewerName={viewer.name} />
+      <ResourceLibrary initialOpen={params.yeni === "1"} initialResources={data.resources} initialSavedIds={data.savedIds} initialNextCursor={data.nextCursor} viewerName={viewer.name} />
     </>
   );
 }

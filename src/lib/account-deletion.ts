@@ -146,6 +146,11 @@ export async function processAccountDeletionJob(payload: unknown) {
           }),
         ]);
 
+        await tx.storedObject.updateMany({
+          where: { ownerId: request.userId, status: "ACTIVE" },
+          data: { status: "REVOKED", revokedAt: new Date() },
+        });
+
         await tx.postReply.deleteMany({ where: { authorId: request.userId } });
         await tx.postLike.deleteMany({ where: { userId: request.userId } });
         await tx.postBookmark.deleteMany({ where: { userId: request.userId } });
@@ -187,6 +192,10 @@ export async function processAccountDeletionJob(payload: unknown) {
         if (request.universitySlug) await deleteR2Prefix(`${request.universitySlug}/${request.userId}/`);
         await deleteR2Prefix(`${request.userId}/`);
       }
+      await prisma.storedObject.updateMany({
+        where: { ownerId: request.userId, status: { not: "DELETED" } },
+        data: { status: "DELETED", deletedAt: new Date() },
+      });
       await advanceStep(request.id, "FILE_CLEANUP", "MESSAGE_ANONYMIZATION");
       step = "MESSAGE_ANONYMIZATION";
     }

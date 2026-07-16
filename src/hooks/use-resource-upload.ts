@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 
 interface UploadedFile {
+  storedObjectId?: string;
   fileUrl: string;
   fileName: string;
   fileSize: number;
@@ -20,13 +21,17 @@ export function useResourceUpload() {
   const [isUploading, setIsUploading] = useState(false);
   const [progress, setProgress] = useState(0);
 
-  const upload = useCallback(async (file: File): Promise<UploadedFile> => {
+  const upload = useCallback(async (
+    file: File,
+    purpose: "POST_IMAGE" | "RESOURCE" = "RESOURCE",
+  ): Promise<UploadedFile> => {
     setIsUploading(true);
     setProgress(20);
 
     try {
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("purpose", purpose);
       setProgress(45);
 
       const response = await fetch("/api/uploads", {

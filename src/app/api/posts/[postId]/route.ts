@@ -2,6 +2,7 @@ import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
 import { updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { revokeStoredObject } from "@/lib/stored-objects";
 import { entityIdSchema, postInputSchema } from "@/lib/validators";
 import { requireCampusViewer } from "@/lib/viewer";
 
@@ -32,7 +33,14 @@ export async function PATCH(
       if (post.authorId !== viewer.id) {
         return noStoreJson({ error: "Yalnızca kendi gönderini düzenleyebilirsin." }, { status: 403 });
       }
-      await getPrisma().post.update({ where: { id: postId.data }, data: parsed.data });
+      await getPrisma().post.update({
+        where: { id: postId.data },
+        data: {
+          content: parsed.data.content,
+          type: parsed.data.type,
+          tags: parsed.data.tags,
+        },
+      });
     } else {
       const found = await updateDemoState((state) => {
         const post = state.posts.find((item) => item.id === postId.data);
@@ -67,7 +75,7 @@ export async function DELETE(
     if (hasDatabaseConfig() && viewer.id !== "demo-student") {
       const post = await getPrisma().post.findFirst({
         where: { id: postId.data, universityId: viewer.university.id, status: "ACTIVE" },
-        select: { authorId: true },
+        select: { authorId: true, storedObjectId: true },
       });
       if (!post) return noStoreJson({ error: "Gönderi bulunamadı." }, { status: 404 });
       const isModerator = viewer.systemRole !== "STUDENT";
@@ -75,7 +83,11 @@ export async function DELETE(
         return noStoreJson({ error: "Bu gönderiyi kaldıramazsın." }, { status: 403 });
       }
       await getPrisma().$transaction(async (tx) => {
-        await tx.post.update({ where: { id: postId.data }, data: { status: "REMOVED" } });
+        await revokeStoredObject(tx, post.storedObjectId);
+        await tx.post.update({
+          where: { id: postId.data },
+          data: { status: "REMOVED", imageUrl: null },
+        });
         if (isModerator && post.authorId !== viewer.id) {
           await tx.moderationAction.create({
             data: {

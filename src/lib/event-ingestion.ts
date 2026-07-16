@@ -1,6 +1,8 @@
 import "server-only";
 
 import { lookup } from "node:dns/promises";
+import { request as httpsRequest } from "node:https";
+import type { LookupFunction } from "node:net";
 import { z } from "zod";
 
 import type { Prisma } from "@/generated/prisma/client";
@@ -10,11 +12,85 @@ import { getPrisma } from "@/lib/prisma";
 const eventSourceJobSchema = z.object({ sourceId: z.string().min(1).max(128) }).strict();
 const MAX_FEED_BYTES = 2 * 1024 * 1024;
 
-async function assertPublicDnsResolution(url: URL): Promise<void> {
+async function resolvePublicAddress(url: URL): Promise<{ address: string; family: number }> {
   const addresses = await lookup(url.hostname, { all: true, verbatim: true });
   if (!addresses.length || addresses.some(({ address }) => isPrivateNetworkAddress(address))) {
     throw new Error("Event source resolved to a private or unavailable network address.");
   }
+  return addresses[0];
+}
+
+async function requestPinnedFeed(
+  url: URL,
+  requestHeaders: Record<string, string>,
+): Promise<{
+  status: number;
+  headers: Record<string, string | string[] | undefined>;
+  body: string;
+}> {
+  const resolved = await resolvePublicAddress(url);
+  const pinnedLookup: LookupFunction = (_hostname, options, callback) => {
+    if (options.all) {
+      callback(null, [{ address: resolved.address, family: resolved.family }]);
+      return;
+    }
+    callback(null, resolved.address, resolved.family);
+  };
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finishReject = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    };
+    const request = httpsRequest(url, {
+      method: "GET",
+      headers: requestHeaders,
+      lookup: pinnedLookup,
+      servername: url.hostname,
+      timeout: 15_000,
+    }, (response) => {
+      const status = response.statusCode || 500;
+      if (status === 304 || (status >= 300 && status < 400)) {
+        response.resume();
+        if (!settled) {
+          settled = true;
+          resolve({ status, headers: response.headers, body: "" });
+        }
+        return;
+      }
+
+      const declaredLength = Number(response.headers["content-length"] || 0);
+      if (declaredLength > MAX_FEED_BYTES) {
+        response.destroy();
+        finishReject(new Error("Event source response is too large."));
+        return;
+      }
+
+      const chunks: Buffer[] = [];
+      let received = 0;
+      response.on("data", (chunk: Buffer | string) => {
+        const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        received += bytes.byteLength;
+        if (received > MAX_FEED_BYTES) {
+          response.destroy();
+          finishReject(new Error("Event source response is too large."));
+          return;
+        }
+        chunks.push(bytes);
+      });
+      response.on("end", () => {
+        if (settled) return;
+        settled = true;
+        resolve({ status, headers: response.headers, body: Buffer.concat(chunks).toString("utf8") });
+      });
+      response.on("error", (error) => finishReject(error));
+    });
+    request.on("timeout", () => request.destroy(new Error("Event source request timed out.")));
+    request.on("error", (error) => finishReject(error));
+    request.end();
+  });
 }
 
 async function fetchFeed(
@@ -24,18 +100,13 @@ async function fetchFeed(
 ): Promise<{ status: "NOT_MODIFIED" } | { status: "OK"; body: string; etag: string | null; lastModified: string | null }> {
   let url = buildEventSourceRequestUrl(kind, feedUrl);
   for (let redirectCount = 0; redirectCount <= 3; redirectCount += 1) {
-    await assertPublicDnsResolution(url);
-    let response: Response;
+    let response: Awaited<ReturnType<typeof requestPinnedFeed>>;
     try {
-      response = await fetch(url, {
-        redirect: "manual",
-        signal: AbortSignal.timeout(15_000),
-        headers: {
+      response = await requestPinnedFeed(url, {
           Accept: "application/json, application/rss+xml, application/atom+xml, application/xml, text/xml, text/calendar, text/plain;q=0.8",
           "User-Agent": "KampusumEventBot/1.0 (+https://kampusum-ecru.vercel.app)",
           ...(headers.etag ? { "If-None-Match": headers.etag } : {}),
           ...(headers.lastModified ? { "If-Modified-Since": headers.lastModified } : {}),
-        },
       });
     } catch (error) {
       const cause = error instanceof Error && error.cause && typeof error.cause === "object"
@@ -47,21 +118,22 @@ async function fetchFeed(
     }
     if (response.status === 304) return { status: "NOT_MODIFIED" };
     if (response.status >= 300 && response.status < 400) {
-      const location = response.headers.get("location");
+      const locationHeader = response.headers.location;
+      const location = Array.isArray(locationHeader) ? locationHeader[0] : locationHeader;
       if (!location || redirectCount === 3) throw new Error("Event source redirected too many times.");
       url = assertSafeEventSourceUrl(new URL(location, url).toString());
       continue;
     }
-    if (!response.ok) throw new Error(`Event source returned HTTP ${response.status}.`);
-    const contentLength = Number(response.headers.get("content-length") || 0);
-    if (contentLength > MAX_FEED_BYTES) throw new Error("Event source response is too large.");
-    const body = await response.text();
-    if (Buffer.byteLength(body, "utf8") > MAX_FEED_BYTES) throw new Error("Event source response is too large.");
+    if (response.status < 200 || response.status >= 300) {
+      throw new Error(`Event source returned HTTP ${response.status}.`);
+    }
+    const etagHeader = response.headers.etag;
+    const lastModifiedHeader = response.headers["last-modified"];
     return {
       status: "OK",
-      body,
-      etag: response.headers.get("etag"),
-      lastModified: response.headers.get("last-modified"),
+      body: response.body,
+      etag: Array.isArray(etagHeader) ? etagHeader[0] || null : etagHeader || null,
+      lastModified: Array.isArray(lastModifiedHeader) ? lastModifiedHeader[0] || null : lastModifiedHeader || null,
     };
   }
   throw new Error("Event source could not be fetched.");
@@ -74,7 +146,7 @@ function jsonPayload(value: Record<string, unknown>): Prisma.InputJsonObject {
 export async function enqueueDueEventSourceJobs(limit = 20): Promise<number> {
   const prisma = getPrisma();
   const sources = await prisma.eventSource.findMany({
-    where: { status: "ACTIVE", kind: { not: "SDU_JSON" }, nextFetchAt: { lte: new Date() } },
+    where: { status: "ACTIVE", nextFetchAt: { lte: new Date() } },
     orderBy: { nextFetchAt: "asc" },
     take: Math.min(Math.max(limit, 1), 50),
     select: { id: true, nextFetchAt: true },

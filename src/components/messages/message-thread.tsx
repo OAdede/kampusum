@@ -13,7 +13,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import type { ConversationSummary, DirectMessageItem } from "@/lib/social-types";
 
 function messageTime(value: string) {
-  return new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+  return new Intl.DateTimeFormat("tr-TR", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Istanbul",
+  }).format(new Date(value));
 }
 
 export function MessageThread({ conversation, initialMessages, viewerId }: { conversation: ConversationSummary; initialMessages: DirectMessageItem[]; viewerId: string }) {
@@ -22,6 +28,8 @@ export function MessageThread({ conversation, initialMessages, viewerId }: { con
   const [sending, setSending] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [olderCursor, setOlderCursor] = useState<string | null>(initialMessages.length >= 100 ? initialMessages[0]?.id || null : null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const endpoint = `/api/conversations/${encodeURIComponent(conversation.id)}/messages`;
@@ -31,21 +39,88 @@ export function MessageThread({ conversation, initialMessages, viewerId }: { con
 
   useEffect(() => {
     let active = true;
-    const refresh = async () => {
-      try {
-        const response = await fetch(endpoint, { cache: "no-store" });
-        const payload = (await response.json()) as { data?: DirectMessageItem[] };
-        if (active && response.ok && payload.data) setMessages(payload.data);
-        if (response.ok) {
-          await fetch(endpoint, { method: "PATCH" });
-          window.dispatchEvent(new Event("kampusum:messages-read"));
-        }
-      } catch { /* A temporary polling failure must not interrupt the conversation. */ }
+    let timer: number | undefined;
+    let failures = 0;
+    let controller: AbortController | null = null;
+
+    const schedule = (delay: number) => {
+      if (!active) return;
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(() => void refresh(), delay);
     };
-    void fetch(endpoint, { method: "PATCH" }).then(() => window.dispatchEvent(new Event("kampusum:messages-read")));
-    const timer = window.setInterval(() => void refresh(), 10_000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [endpoint]);
+
+    const markRead = async (signal?: AbortSignal) => {
+      const response = await fetch(endpoint, { method: "PATCH", signal });
+      if (response.ok) window.dispatchEvent(new Event("kampusum:messages-read"));
+    };
+
+    const refresh = async () => {
+      if (!active) return;
+      if (document.visibilityState === "hidden") {
+        schedule(30_000);
+        return;
+      }
+      controller?.abort();
+      controller = new AbortController();
+      try {
+        const response = await fetch(endpoint, { cache: "no-store", signal: controller.signal });
+        const payload = (await response.json()) as { data?: DirectMessageItem[] };
+        if (!response.ok || !payload.data) throw new Error("Messages could not be refreshed.");
+        if (active) {
+          setMessages((current) => {
+            const next = new Map(current.map((message) => [message.id, message]));
+            for (const message of payload.data!) next.set(message.id, message);
+            return [...next.values()].sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+          });
+        }
+        if (payload.data.some((message) => message.senderId !== viewerId && !message.read)) {
+          await markRead(controller.signal);
+        }
+        failures = 0;
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === "AbortError")) failures += 1;
+      } finally {
+        schedule(Math.min(10_000 * 2 ** failures, 60_000));
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== "visible") return;
+      if (timer) window.clearTimeout(timer);
+      void refresh();
+    };
+    void markRead().catch(() => undefined);
+    schedule(10_000);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      active = false;
+      controller?.abort();
+      if (timer) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [endpoint, viewerId]);
+
+  const loadOlder = async () => {
+    if (!olderCursor || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const response = await fetch(`${endpoint}?before=${encodeURIComponent(olderCursor)}`, { cache: "no-store" });
+      const payload = (await response.json()) as {
+        error?: string;
+        data?: DirectMessageItem[];
+        nextCursor?: string | null;
+      };
+      if (!response.ok || !payload.data) throw new Error(payload.error || "Eski mesajlar yüklenemedi.");
+      setMessages((current) => {
+        const known = new Set(current.map((message) => message.id));
+        return [...payload.data!.filter((message) => !known.has(message.id)), ...current];
+      });
+      setOlderCursor(payload.nextCursor || null);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Eski mesajlar yüklenemedi.");
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
 
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
@@ -91,6 +166,14 @@ export function MessageThread({ conversation, initialMessages, viewerId }: { con
       </header>
       <div className="flex-1 overflow-y-auto bg-[#f8fafe] px-3 py-5 sm:px-6" aria-live="polite">
         <div className="mx-auto max-w-3xl space-y-3">
+          {olderCursor && (
+            <div className="pb-2 text-center">
+              <Button type="button" variant="outline" size="sm" disabled={loadingOlder} onClick={() => void loadOlder()} className="rounded-xl bg-white text-[10px] font-extrabold">
+                {loadingOlder && <LoaderCircle className="size-3.5 animate-spin" />}
+                {loadingOlder ? "Yükleniyor…" : "Eski mesajları yükle"}
+              </Button>
+            </div>
+          )}
           {messages.length === 0 && <div className="py-16 text-center"><p className="text-sm font-extrabold text-[#46536b]">İlk mesajı sen gönder</p><p className="mt-1 text-xs text-[#8a95a7]">Nazik ve kampüse faydalı bir sohbet başlat.</p></div>}
           {messages.map((message) => {
             const own = message.senderId === viewerId;

@@ -23,6 +23,7 @@ export default async function CampusLayout({ children }: { children: React.React
     weekday: "long",
     day: "numeric",
     month: "long",
+    timeZone: "Europe/Istanbul",
   }).format(new Date());
   const dateLabel = rawDate.charAt(0).toLocaleUpperCase("tr-TR") + rawDate.slice(1);
 

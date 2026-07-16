@@ -23,7 +23,15 @@ export async function POST(
         where: {
           id: resourceId.data,
           status: "ACTIVE",
-          ...visibleContentScopeWhere(viewer.university.id),
+          AND: [
+            visibleContentScopeWhere(viewer.university.id),
+            {
+              OR: [
+                { storedObject: { status: "ACTIVE" } },
+                { storedObjectId: null, url: { not: null } },
+              ],
+            },
+          ],
         },
         select: { id: true },
       });
