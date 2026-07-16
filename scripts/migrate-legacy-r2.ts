@@ -9,7 +9,7 @@ import {
 } from "@aws-sdk/client-s3";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
-import { normalizePostgresConnectionString } from "../src/lib/database-url";
+import { normalizePostgresConnectionString, postgresSchemaFromConnectionString } from "../src/lib/database-url";
 
 async function main() {
   const connectionString = process.env.DATABASE_URL;
@@ -23,9 +23,10 @@ async function main() {
   }
 
   const prisma = new PrismaClient({
-    adapter: new PrismaPg({
-      connectionString: normalizePostgresConnectionString(connectionString),
-    }),
+    adapter: new PrismaPg(
+      { connectionString: normalizePostgresConnectionString(connectionString) },
+      { schema: postgresSchemaFromConnectionString(connectionString) },
+    ),
   });
   const r2 = new S3Client({
     region: "auto",

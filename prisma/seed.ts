@@ -5,16 +5,17 @@ import { globalStarterPosts, globalStarterResources, SYSTEM_EDITOR_USER_ID } fro
 import { officialLinksForUniversity } from "../src/data/university-links";
 import { universityCatalog } from "../src/data/universities";
 import { PrismaClient } from "../src/generated/prisma/client";
-import { normalizePostgresConnectionString } from "../src/lib/database-url";
+import { normalizePostgresConnectionString, postgresSchemaFromConnectionString } from "../src/lib/database-url";
 import { universityDetails } from "../src/lib/universities";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL is required to seed the database.");
 
 const prisma = new PrismaClient({
-  adapter: new PrismaPg({
-    connectionString: normalizePostgresConnectionString(connectionString),
-  }),
+  adapter: new PrismaPg(
+    { connectionString: normalizePostgresConnectionString(connectionString) },
+    { schema: postgresSchemaFromConnectionString(connectionString) },
+  ),
 });
 
 const featuredUniversityExternalIds = [124902, 122571, 115069] as const;

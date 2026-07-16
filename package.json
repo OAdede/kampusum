@@ -13,6 +13,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "smoke:production": "tsx scripts/smoke-production.ts",
+    "pilot:production": "tsx scripts/pilot-production.ts",
+    "pilot:authenticated": "tsx scripts/pilot-authenticated.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",

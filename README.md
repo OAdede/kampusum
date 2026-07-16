@@ -141,6 +141,8 @@ npm run build               # production derlemesi
 npm run lint                # kod kalitesi
 npm run typecheck           # TypeScript kontrolü
 npm run test                # birim testleri
+npm run pilot:production    # 20 sanal kullanıcıyla güvenli canlı pilot
+npm run pilot:authenticated # geçici Neon şemasında 20 girişli kullanıcıyla tam yazma/okuma pilotu
 npm run db:generate         # Prisma client üretimi
 npm run db:migrate          # geliştirme migration'ı
 npm run db:migrate:deploy   # mevcut migration'ları uygula

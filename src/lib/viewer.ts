@@ -2,6 +2,7 @@ import "server-only";
 
 import { auth, isDemoModeEnabled, isLinkedInConfigured } from "@/auth";
 import { getDemoState } from "@/lib/demo-store";
+import { getE2ETestUserId } from "@/lib/e2e-test-auth";
 import type { Viewer } from "@/lib/mock-data";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 
@@ -21,69 +22,90 @@ function initials(name: string): string {
     .join("");
 }
 
+type ViewerIdentity = {
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+};
+
+async function loadDatabaseViewer(
+  userId: string,
+  identity: ViewerIdentity,
+  requireStoredUser: boolean,
+): Promise<Viewer | null> {
+  const storedUser = hasDatabaseConfig()
+    ? await getPrisma().user.findUnique({
+        where: { id: userId },
+        select: {
+          name: true,
+          email: true,
+          image: true,
+          headline: true,
+          academicEmail: true,
+          academicEmailVerifiedAt: true,
+          faculty: true,
+          department: true,
+          graduationYear: true,
+          bio: true,
+          portfolioUrl: true,
+          skills: true,
+          campusRole: true,
+          campusMembershipStatus: true,
+          role: true,
+          accountStatus: true,
+          suspensionReason: true,
+          onboardingCompletedAt: true,
+          university: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              location: true,
+            },
+          },
+        },
+      })
+    : null;
+  if (requireStoredUser && !storedUser) return null;
+
+  const name = identity.name || storedUser?.name || "Kampüsüm kullanıcısı";
+  return {
+    id: userId,
+    name,
+    email: identity.email || storedUser?.email || "",
+    academicEmail: storedUser?.academicEmail || "",
+    academicEmailVerifiedAt: storedUser?.academicEmailVerifiedAt?.toISOString() || null,
+    image: identity.image ?? storedUser?.image ?? null,
+    initials: initials(name) || "KÖ",
+    headline: storedUser?.headline || "",
+    faculty: storedUser?.faculty || "",
+    department: storedUser?.department || "",
+    graduationYear: storedUser?.graduationYear || null,
+    year: storedUser?.graduationYear
+      ? `${storedUser.graduationYear} hedef mezuniyet`
+      : "Mezuniyet yılı eklenmedi",
+    bio: storedUser?.bio || "",
+    portfolioUrl: storedUser?.portfolioUrl || "",
+    skills: storedUser?.skills || [],
+    campusRole: storedUser?.campusRole || "STUDENT",
+    campusMembershipStatus: storedUser?.campusMembershipStatus || "SELF_DECLARED",
+    systemRole: storedUser?.role || "STUDENT",
+    accountStatus: storedUser?.accountStatus || "ACTIVE",
+    suspensionReason: storedUser?.suspensionReason || null,
+    onboardingCompleted: Boolean(storedUser?.onboardingCompletedAt && storedUser.university),
+    linkedInConnected: true,
+    university: storedUser?.university || null,
+  };
+}
+
 export async function getCurrentViewer(): Promise<Viewer | null> {
+  const e2eUserId = await getE2ETestUserId();
+  if (e2eUserId) return loadDatabaseViewer(e2eUserId, {}, true);
+
   if (isLinkedInConfigured()) {
     const session = await auth();
-
     if (session?.user?.id) {
-      const name = session.user.name || "Kampüsüm kullanıcısı";
-      const storedUser = hasDatabaseConfig()
-        ? await getPrisma().user.findUnique({
-            where: { id: session.user.id },
-            select: {
-              headline: true,
-              academicEmail: true,
-              academicEmailVerifiedAt: true,
-              faculty: true,
-              department: true,
-              graduationYear: true,
-              bio: true,
-              portfolioUrl: true,
-              skills: true,
-              campusRole: true,
-              campusMembershipStatus: true,
-              role: true,
-              accountStatus: true,
-              suspensionReason: true,
-              onboardingCompletedAt: true,
-              university: {
-                select: {
-                  id: true,
-                  name: true,
-                  slug: true,
-                  location: true,
-                },
-              },
-            },
-          })
-        : null;
-      return {
-        id: session.user.id,
-        name,
-        email: session.user.email || "",
-        academicEmail: storedUser?.academicEmail || "",
-        academicEmailVerifiedAt: storedUser?.academicEmailVerifiedAt?.toISOString() || null,
-        image: session.user.image,
-        initials: initials(name) || "KÖ",
-        headline: storedUser?.headline || "",
-        faculty: storedUser?.faculty || "",
-        department: storedUser?.department || "",
-        graduationYear: storedUser?.graduationYear || null,
-        year: storedUser?.graduationYear
-          ? `${storedUser.graduationYear} hedef mezuniyet`
-          : "Mezuniyet yılı eklenmedi",
-        bio: storedUser?.bio || "",
-        portfolioUrl: storedUser?.portfolioUrl || "",
-        skills: storedUser?.skills || [],
-        campusRole: storedUser?.campusRole || "STUDENT",
-        campusMembershipStatus: storedUser?.campusMembershipStatus || "SELF_DECLARED",
-        systemRole: storedUser?.role || "STUDENT",
-        accountStatus: storedUser?.accountStatus || "ACTIVE",
-        suspensionReason: storedUser?.suspensionReason || null,
-        onboardingCompleted: Boolean(storedUser?.onboardingCompletedAt && storedUser.university),
-        linkedInConnected: true,
-        university: storedUser?.university || null,
-      };
+      return loadDatabaseViewer(session.user.id, session.user, false);
     }
   }
 
