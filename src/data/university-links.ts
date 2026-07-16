@@ -6,6 +6,30 @@ export type OfficialUniversityLink = {
 };
 
 const universitySpecificLinks: Readonly<Record<number, readonly OfficialUniversityLink[]>> = {
+  102738: [
+    { type: "WEBSITE", title: "Ankara Üniversitesi", url: "https://www.ankara.edu.tr/", sourceName: "Ankara Üniversitesi" },
+  ],
+  105322: [
+    { type: "WEBSITE", title: "Boğaziçi Üniversitesi", url: "https://bogazici.edu.tr/", sourceName: "Boğaziçi Üniversitesi" },
+  ],
+  108163: [
+    { type: "WEBSITE", title: "Dokuz Eylül Üniversitesi", url: "https://www.deu.edu.tr/", sourceName: "Dokuz Eylül Üniversitesi" },
+  ],
+  109290: [
+    { type: "WEBSITE", title: "Ege Üniversitesi", url: "https://www.ege.edu.tr/", sourceName: "Ege Üniversitesi" },
+  ],
+  113082: [
+    { type: "WEBSITE", title: "Hacettepe Üniversitesi", url: "https://www.hacettepe.edu.tr/", sourceName: "Hacettepe Üniversitesi" },
+  ],
+  119094: [
+    { type: "WEBSITE", title: "Marmara Üniversitesi", url: "https://www.marmara.edu.tr/", sourceName: "Marmara Üniversitesi" },
+  ],
+  126982: [
+    { type: "WEBSITE", title: "Yıldız Teknik Üniversitesi", url: "https://www.yildiz.edu.tr/", sourceName: "Yıldız Teknik Üniversitesi" },
+  ],
+  133520: [
+    { type: "WEBSITE", title: "Gazi Üniversitesi", url: "https://gazi.edu.tr/", sourceName: "Gazi Üniversitesi" },
+  ],
   124902: [
     {
       type: "WEBSITE",

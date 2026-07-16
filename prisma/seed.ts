@@ -18,7 +18,19 @@ const prisma = new PrismaClient({
   ),
 });
 
-const featuredUniversityExternalIds = [124902, 122571, 115069] as const;
+const featuredUniversityExternalIds = [
+  102738,
+  105322,
+  108163,
+  109290,
+  113082,
+  115069,
+  119094,
+  122571,
+  124902,
+  126982,
+  133520,
+] as const;
 
 async function seedGlobalContent() {
   await prisma.$transaction(async (tx) => {

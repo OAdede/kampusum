@@ -57,6 +57,7 @@ export interface FeedPost {
   imageUrl?: string;
   canManage?: boolean;
   membershipStatus?: Viewer["campusMembershipStatus"];
+  scope?: "LOCAL" | "GLOBAL";
 }
 
 export interface CampusEvent {
@@ -77,6 +78,7 @@ export interface CampusEvent {
   endsAt?: string | null;
   cancelled?: boolean;
   canManage?: boolean;
+  scope?: "LOCAL" | "GLOBAL";
 }
 
 export interface Community {
@@ -106,6 +108,7 @@ export interface ResourceItem {
   url?: string;
   rawCategory?: "NOTE" | "SLIDE" | "EXAM" | "BOOK" | "LINK" | "OTHER";
   canManage?: boolean;
+  scope?: "LOCAL" | "GLOBAL";
 }
 
 export interface CampusNotification {
