@@ -25,16 +25,26 @@ async function fetchFeed(
   let url = buildEventSourceRequestUrl(kind, feedUrl);
   for (let redirectCount = 0; redirectCount <= 3; redirectCount += 1) {
     await assertPublicDnsResolution(url);
-    const response = await fetch(url, {
-      redirect: "manual",
-      signal: AbortSignal.timeout(15_000),
-      headers: {
-        Accept: "application/json, application/rss+xml, application/atom+xml, application/xml, text/xml, text/calendar, text/plain;q=0.8",
-        "User-Agent": "KampusumEventBot/1.0 (+https://kampusum-ecru.vercel.app)",
-        ...(headers.etag ? { "If-None-Match": headers.etag } : {}),
-        ...(headers.lastModified ? { "If-Modified-Since": headers.lastModified } : {}),
-      },
-    });
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(15_000),
+        headers: {
+          Accept: "application/json, application/rss+xml, application/atom+xml, application/xml, text/xml, text/calendar, text/plain;q=0.8",
+          "User-Agent": "KampusumEventBot/1.0 (+https://kampusum-ecru.vercel.app)",
+          ...(headers.etag ? { "If-None-Match": headers.etag } : {}),
+          ...(headers.lastModified ? { "If-Modified-Since": headers.lastModified } : {}),
+        },
+      });
+    } catch (error) {
+      const cause = error instanceof Error && error.cause && typeof error.cause === "object"
+        ? error.cause as { code?: unknown; message?: unknown }
+        : null;
+      const code = typeof cause?.code === "string" ? ` (${cause.code})` : "";
+      const detail = typeof cause?.message === "string" ? cause.message : error instanceof Error ? error.message : "unknown error";
+      throw new Error(`Event source network request failed${code}: ${detail}`);
+    }
     if (response.status === 304) return { status: "NOT_MODIFIED" };
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get("location");
