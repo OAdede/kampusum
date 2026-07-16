@@ -128,6 +128,24 @@ export async function processAccountDeletionJob(payload: unknown) {
 
     if (step === "CONTENT_CLEANUP") {
       await prisma.$transaction(async (tx) => {
+        const [likedPosts, repliedPosts, memberships] = await Promise.all([
+          tx.postLike.findMany({
+            where: { userId: request.userId },
+            select: { postId: true },
+            distinct: ["postId"],
+          }),
+          tx.postReply.findMany({
+            where: { authorId: request.userId },
+            select: { postId: true },
+            distinct: ["postId"],
+          }),
+          tx.communityMember.findMany({
+            where: { userId: request.userId },
+            select: { communityId: true },
+            distinct: ["communityId"],
+          }),
+        ]);
+
         await tx.postReply.deleteMany({ where: { authorId: request.userId } });
         await tx.postLike.deleteMany({ where: { userId: request.userId } });
         await tx.postBookmark.deleteMany({ where: { userId: request.userId } });
@@ -145,6 +163,20 @@ export async function processAccountDeletionJob(payload: unknown) {
         await tx.communityMember.deleteMany({ where: { userId: request.userId } });
         await tx.community.updateMany({ where: { createdById: request.userId }, data: { createdById: null } });
         await tx.scheduleItem.deleteMany({ where: { userId: request.userId } });
+
+        const affectedPostIds = new Set([...likedPosts, ...repliedPosts].map(({ postId }) => postId));
+        for (const postId of affectedPostIds) {
+          const [likeCount, replyCount] = await Promise.all([
+            tx.postLike.count({ where: { postId } }),
+            tx.postReply.count({ where: { postId } }),
+          ]);
+          await tx.post.updateMany({ where: { id: postId }, data: { likeCount, replyCount } });
+        }
+
+        for (const { communityId } of memberships) {
+          const memberCount = await tx.communityMember.count({ where: { communityId } });
+          await tx.community.updateMany({ where: { id: communityId }, data: { memberCount } });
+        }
       });
       await advanceStep(request.id, "CONTENT_CLEANUP", "FILE_CLEANUP");
       step = "FILE_CLEANUP";

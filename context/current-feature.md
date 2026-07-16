@@ -6,7 +6,7 @@ Real multi-university campus platform
 
 ## Status
 
-Hybrid campus foundation implemented locally; migration and production promotion pending
+Production live; 20-user synthetic pilot and release checks passing
 
 ## Goals
 
@@ -67,3 +67,13 @@ Hybrid campus foundation implemented locally; migration and production promotion
   with transparent editorial starter content and official links, flexible trust
   badges, immutable report evidence, durable account-deletion jobs, safe RSS/ICS
   event ingestion, fingerprint deduplication, and moderator approval APIs.
+- 2026-07-16: Added a repeatable, read-only 20-user production pilot covering
+  public pages, Neon health, mutation authorization, cron/admin protection,
+  multi-campus content and file isolation, connection keys, per-user throttling,
+  and event deduplication. The live run passed 100/100 requests with no browser
+  console errors.
+- 2026-07-16: Added a fully isolated authenticated pilot. It migrates and seeds a
+  temporary Neon schema, exercises 20 users across four campuses through 191 real
+  HTTP requests, verifies cross-campus boundaries, messaging, immutable report
+  evidence and account deletion, then drops the schema. The run also caught and
+  fixed stale community/post counters during account deletion.
