@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, Manrope, Sora } from "next/font/google";
+import { connection } from "next/server";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
@@ -28,11 +29,15 @@ export const metadata: Metadata = {
     "Derslerini, kampüs etkinliklerini, toplulukları ve öğrenci kaynaklarını tek yerde bul.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Nonce-based CSP requires request-time rendering so Next.js can attach the
+  // per-request nonce to every framework and application script.
+  await connection();
+
   return (
     <html
       lang="tr"
