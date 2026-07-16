@@ -4,7 +4,7 @@ import { lookup } from "node:dns/promises";
 import { z } from "zod";
 
 import type { Prisma } from "@/generated/prisma/client";
-import { assertSafeEventSourceUrl, eventFingerprint, isPrivateNetworkAddress, parseEventFeed } from "@/lib/event-ingestion-core";
+import { assertSafeEventSourceUrl, buildEventSourceRequestUrl, eventFingerprint, isPrivateNetworkAddress, parseEventFeed } from "@/lib/event-ingestion-core";
 import { getPrisma } from "@/lib/prisma";
 
 const eventSourceJobSchema = z.object({ sourceId: z.string().min(1).max(128) }).strict();
@@ -18,17 +18,18 @@ async function assertPublicDnsResolution(url: URL): Promise<void> {
 }
 
 async function fetchFeed(
+  kind: "RSS" | "ICS" | "SDU_JSON",
   feedUrl: string,
   headers: { etag: string | null; lastModified: string | null },
 ): Promise<{ status: "NOT_MODIFIED" } | { status: "OK"; body: string; etag: string | null; lastModified: string | null }> {
-  let url = assertSafeEventSourceUrl(feedUrl);
+  let url = buildEventSourceRequestUrl(kind, feedUrl);
   for (let redirectCount = 0; redirectCount <= 3; redirectCount += 1) {
     await assertPublicDnsResolution(url);
     const response = await fetch(url, {
       redirect: "manual",
       signal: AbortSignal.timeout(15_000),
       headers: {
-        Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml, text/calendar, text/plain;q=0.8",
+        Accept: "application/json, application/rss+xml, application/atom+xml, application/xml, text/xml, text/calendar, text/plain;q=0.8",
         "User-Agent": "KampusumEventBot/1.0 (+https://kampusum-ecru.vercel.app)",
         ...(headers.etag ? { "If-None-Match": headers.etag } : {}),
         ...(headers.lastModified ? { "If-Modified-Since": headers.lastModified } : {}),
@@ -96,7 +97,7 @@ export async function processEventSourceJob(payload: unknown) {
   const nextFetchAt = new Date(Date.now() + source.fetchIntervalMinutes * 60_000);
 
   try {
-    const response = await fetchFeed(source.feedUrl, { etag: source.etag, lastModified: source.lastModified });
+    const response = await fetchFeed(source.kind, source.feedUrl, { etag: source.etag, lastModified: source.lastModified });
     if (response.status === "NOT_MODIFIED") {
       await prisma.$transaction([
         prisma.eventSource.update({
@@ -117,7 +118,8 @@ export async function processEventSourceJob(payload: unknown) {
     const maximumDate = Date.now() + 2 * 365 * 24 * 60 * 60_000;
 
     for (const event of parsedEvents) {
-      if (event.startsAt.getTime() < minimumDate || event.startsAt.getTime() > maximumDate || (event.endsAt && event.endsAt <= event.startsAt)) {
+      const alreadyEnded = event.endsAt ? event.endsAt.getTime() < Date.now() : event.startsAt.getTime() < minimumDate;
+      if (alreadyEnded || event.startsAt.getTime() > maximumDate || (event.endsAt && event.endsAt <= event.startsAt)) {
         invalidCount += 1;
         continue;
       }

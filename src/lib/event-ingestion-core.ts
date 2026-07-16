@@ -43,6 +43,14 @@ function parseDate(value: unknown): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+function parseTurkishDate(value: unknown, time = "12:00:00"): Date | null {
+  const text = textValue(value);
+  const match = text.match(/\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b/);
+  if (!match) return parseDate(text);
+  const [, day, month, year] = match;
+  return parseDate(`${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}T${time}+03:00`);
+}
+
 function rssItems(document: Record<string, unknown>): Record<string, unknown>[] {
   const rss = document.rss as Record<string, unknown> | undefined;
   const channel = rss?.channel as Record<string, unknown> | undefined;
@@ -141,8 +149,63 @@ function parseIcs(ics: string, sourceName: string): ParsedEvent[] {
   });
 }
 
-export function parseEventFeed(kind: "RSS" | "ICS", body: string, sourceName: string): ParsedEvent[] {
-  return kind === "RSS" ? parseRss(body, sourceName) : parseIcs(body, sourceName);
+function parseSduJson(body: string, sourceName: string): ParsedEvent[] {
+  const document = JSON.parse(body) as { success?: unknown; data?: unknown };
+  if (document.success !== true || !Array.isArray(document.data)) {
+    throw new Error("SDU event source returned an invalid response.");
+  }
+
+  return document.data.flatMap((value) => {
+    if (!value || typeof value !== "object") return [];
+    const item = value as Record<string, unknown>;
+    const title = cleanText(item.adi, 120);
+    const description = cleanText(item.duyuruMetni, 4000) || title;
+    const timeMatch = description.match(/\bsaat\s*([01]?\d|2[0-3])[:.]([0-5]\d)\b/i)
+      ?? description.match(/(?:^|[^\d.])([01]?\d|2[0-3]):([0-5]\d)\b/);
+    const startsAt = parseTurkishDate(item.tarih, timeMatch ? `${timeMatch[1].padStart(2, "0")}:${timeMatch[2]}:00` : undefined);
+    if (!startsAt || title.length < 3) return [];
+
+    const dateMatches = [...description.matchAll(/\b\d{1,2}\.\d{1,2}\.\d{4}\b/g)].map((match) => match[0]);
+    const possibleEndDate = dateMatches.length > 1 ? parseTurkishDate(dateMatches.at(-1), "23:59:59") : null;
+    const endsAt = possibleEndDate && possibleEndDate > startsAt ? possibleEndDate : null;
+    const suppliedLink = textValue(item.link);
+    const canonicalUrl = /^https?:\/\//i.test(suppliedLink)
+      ? suppliedLink
+      : "https://w3.sdu.edu.tr/Etkinlik/Arsiv";
+
+    return [{
+      externalId: textValue(item.etkinlikGuid) || null,
+      title,
+      description,
+      organizer: cleanText(item.birimTamAdi, 160) || sourceName,
+      location: cleanText(item.yapilacagiYer, 200) || "Üniversite kampüsü",
+      startsAt,
+      endsAt,
+      canonicalUrl,
+      raw: item,
+    }];
+  });
+}
+
+export type SupportedEventSourceKind = "RSS" | "ICS" | "SDU_JSON";
+
+export function parseEventFeed(kind: SupportedEventSourceKind, body: string, sourceName: string): ParsedEvent[] {
+  if (kind === "RSS") return parseRss(body, sourceName);
+  if (kind === "ICS") return parseIcs(body, sourceName);
+  return parseSduJson(body, sourceName);
+}
+
+export function buildEventSourceRequestUrl(kind: SupportedEventSourceKind, feedUrl: string, now = new Date()): URL {
+  const url = assertSafeEventSourceUrl(feedUrl);
+  if (kind !== "SDU_JSON") return url;
+
+  const start = new Date(now.getTime() - 7 * 24 * 60 * 60_000);
+  const end = new Date(now.getTime() + 2 * 365 * 24 * 60 * 60_000);
+  url.searchParams.set("BaslangicTarihi", start.toISOString().slice(0, 10));
+  url.searchParams.set("BitisTarihi", end.toISOString().slice(0, 10));
+  url.searchParams.set("SkipCount", "0");
+  url.searchParams.set("MaxResultCount", "500");
+  return url;
 }
 
 function normalizeFingerprintPart(value: string): string {

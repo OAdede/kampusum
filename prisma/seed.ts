@@ -151,6 +151,31 @@ async function seedFeaturedUniversityLinks() {
   }
 }
 
+async function seedOfficialEventSources() {
+  const university = await prisma.university.findUnique({
+    where: { externalId: 124902 },
+    select: { id: true },
+  });
+  if (!university) throw new Error("SDU is missing from the university catalog seed.");
+
+  const feedUrl = "https://w3.sdu.edu.tr/Etkinlik/GetEtkinliklerAsync";
+  await prisma.eventSource.upsert({
+    where: { universityId_feedUrl: { universityId: university.id, feedUrl } },
+    create: {
+      universityId: university.id,
+      name: "SDÜ Resmî Etkinlikleri",
+      feedUrl,
+      kind: "SDU_JSON",
+      fetchIntervalMinutes: 360,
+    },
+    update: {
+      name: "SDÜ Resmî Etkinlikleri",
+      kind: "SDU_JSON",
+      fetchIntervalMinutes: 360,
+    },
+  });
+}
+
 async function main() {
   for (const catalogItem of universityCatalog) {
     const university = universityDetails(catalogItem);
@@ -168,9 +193,10 @@ async function main() {
 
   await seedGlobalContent();
   await seedFeaturedUniversityLinks();
+  await seedOfficialEventSources();
 
   console.info(
-    `Seed complete: ${universityCatalog.length} universities, ${globalStarterResources.length} global guides, ${featuredUniversityExternalIds.length} featured university link sets.`,
+    `Seed complete: ${universityCatalog.length} universities, ${globalStarterResources.length} global guides, ${featuredUniversityExternalIds.length} featured university link sets, 1 official event source.`,
   );
 }
 

@@ -1,0 +1,1 @@
+ALTER TYPE "EventSourceKind" ADD VALUE 'SDU_JSON';

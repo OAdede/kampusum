@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { assertSafeEventSourceUrl, eventFingerprint, isPrivateNetworkAddress, parseEventFeed } from "@/lib/event-ingestion-core";
+import { assertSafeEventSourceUrl, buildEventSourceRequestUrl, eventFingerprint, isPrivateNetworkAddress, parseEventFeed } from "@/lib/event-ingestion-core";
 
 describe("event ingestion core", () => {
   it("parses RSS event entries", () => {
@@ -37,6 +37,45 @@ describe("event ingestion core", () => {
     expect(events).toHaveLength(1);
     expect(events[0].startsAt.toISOString()).toBe("2026-10-15T07:00:00.000Z");
     expect(events[0].endsAt?.toISOString()).toBe("2026-10-15T09:00:00.000Z");
+  });
+
+  it("parses the official SDU event JSON response and preserves an ongoing event", () => {
+    const body = JSON.stringify({
+      success: true,
+      data: [{
+        tarih: "01.07.2026",
+        etkinlikGuid: "sdu-event-1",
+        adi: "Ateşin Estetiği: Simurg",
+        yapilacagiYer: "GSF Sergi Salonu",
+        duyuruMetni: "01.07.2026 Çarşamba günü saat 14:00'te açılacaktır. Sergi 01.07.2026-20.07.2026 tarihleri arasında açıktır.",
+        birimTamAdi: "Güzel Sanatlar Fakültesi",
+        link: "",
+        afisUrl: "https://etkinlik.sdu.edu.tr/poster",
+      }],
+    });
+
+    const events = parseEventFeed("SDU_JSON", body, "SDÜ Resmî Etkinlikleri");
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      externalId: "sdu-event-1",
+      title: "Ateşin Estetiği: Simurg",
+      location: "GSF Sergi Salonu",
+      organizer: "Güzel Sanatlar Fakültesi",
+      canonicalUrl: "https://w3.sdu.edu.tr/Etkinlik/Arsiv",
+    });
+    expect(events[0].startsAt.toISOString()).toBe("2026-07-01T11:00:00.000Z");
+    expect(events[0].endsAt?.toISOString()).toBe("2026-07-20T20:59:59.000Z");
+  });
+
+  it("adds a bounded rolling window to the official SDU source", () => {
+    const url = buildEventSourceRequestUrl(
+      "SDU_JSON",
+      "https://w3.sdu.edu.tr/Etkinlik/GetEtkinliklerAsync",
+      new Date("2026-07-16T09:00:00.000Z"),
+    );
+    expect(url.searchParams.get("BaslangicTarihi")).toBe("2026-07-09");
+    expect(url.searchParams.get("BitisTarihi")).toBe("2028-07-15");
+    expect(url.searchParams.get("MaxResultCount")).toBe("500");
   });
 
   it("creates stable fingerprints and blocks private source URLs", () => {
