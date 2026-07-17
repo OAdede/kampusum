@@ -6,6 +6,58 @@ export type OfficialUniversityLink = {
 };
 
 const universitySpecificLinks: Readonly<Record<number, readonly OfficialUniversityLink[]>> = {
+  101458: [
+    { type: "WEBSITE", title: "Akdeniz Üniversitesi", url: "https://www.akdeniz.edu.tr/", sourceName: "Akdeniz Üniversitesi" },
+    { type: "STUDENT_AFFAIRS", title: "Öğrenci İşleri Daire Başkanlığı", url: "https://oidb.akdeniz.edu.tr/", sourceName: "Akdeniz Üniversitesi" },
+    { type: "ACADEMIC_CALENDAR", title: "Akademik takvim", url: "https://oidb.akdeniz.edu.tr/tr/akademik-takvim", sourceName: "Akdeniz Üniversitesi" },
+    { type: "LIBRARY", title: "Merkez Kütüphane", url: "https://kutuphane.akdeniz.edu.tr/", sourceName: "Akdeniz Üniversitesi" },
+  ],
+  102261: [
+    { type: "WEBSITE", title: "Anadolu Üniversitesi", url: "https://www.anadolu.edu.tr/", sourceName: "Anadolu Üniversitesi" },
+    { type: "STUDENT_AFFAIRS", title: "Öğrenci işlemleri", url: "https://www.anadolu.edu.tr/ogrenci-isleri", sourceName: "Anadolu Üniversitesi" },
+    { type: "EVENTS", title: "Etkinlikler", url: "https://www.anadolu.edu.tr/etkinlikler", sourceName: "Anadolu Üniversitesi" },
+  ],
+  105118: [
+    { type: "WEBSITE", title: "İhsan Doğramacı Bilkent Üniversitesi", url: "https://w3.bilkent.edu.tr/", sourceName: "İhsan Doğramacı Bilkent Üniversitesi" },
+    { type: "STUDENT_AFFAIRS", title: "Bilkent öğrencileri", url: "https://w3.bilkent.edu.tr/www/bilkent-ogrencileri/", sourceName: "İhsan Doğramacı Bilkent Üniversitesi" },
+    { type: "ACADEMIC_CALENDAR", title: "Akademik takvim", url: "https://w3.bilkent.edu.tr/www/akademik-takvim-2026-2027/", sourceName: "İhsan Doğramacı Bilkent Üniversitesi" },
+    { type: "LIBRARY", title: "Bilkent Üniversitesi Kütüphanesi", url: "https://library.bilkent.edu.tr/", sourceName: "İhsan Doğramacı Bilkent Üniversitesi" },
+  ],
+  107211: [
+    { type: "WEBSITE", title: "Çukurova Üniversitesi", url: "https://www.cu.edu.tr/", sourceName: "Çukurova Üniversitesi" },
+    { type: "ACADEMIC_CALENDAR", title: "Akademik takvim", url: "https://cu.edu.tr/tr/students/academic-calendar/", sourceName: "Çukurova Üniversitesi" },
+    { type: "LIBRARY", title: "Merkez Kütüphane", url: "https://library.cu.edu.tr/", sourceName: "Çukurova Üniversitesi" },
+  ],
+  109868: [
+    { type: "WEBSITE", title: "Erciyes Üniversitesi", url: "https://www.erciyes.edu.tr/", sourceName: "Erciyes Üniversitesi" },
+    { type: "STUDENT_AFFAIRS", title: "Öğrenci İşleri Daire Başkanlığı", url: "https://ogrisl.erciyes.edu.tr/", sourceName: "Erciyes Üniversitesi" },
+    { type: "ACADEMIC_CALENDAR", title: "Akademik takvim", url: "https://ogrisl.erciyes.edu.tr/tr/a-t/akademik-takvim", sourceName: "Erciyes Üniversitesi" },
+    { type: "LIBRARY", title: "Merkez Kütüphane", url: "https://kutuphane.erciyes.edu.tr/", sourceName: "Erciyes Üniversitesi" },
+  ],
+  117127: [
+    { type: "WEBSITE", title: "Karadeniz Teknik Üniversitesi", url: "https://www.ktu.edu.tr/", sourceName: "Karadeniz Teknik Üniversitesi" },
+    { type: "STUDENT_AFFAIRS", title: "Öğrenci İşleri Daire Başkanlığı", url: "https://www.ktu.edu.tr/oidb", sourceName: "Karadeniz Teknik Üniversitesi" },
+    { type: "ACADEMIC_CALENDAR", title: "Akademik takvim", url: "https://www.ktu.edu.tr/tr/akademik-takvim", sourceName: "Karadeniz Teknik Üniversitesi" },
+    { type: "LIBRARY", title: "Kütüphane ve Dokümantasyon", url: "https://www.ktu.edu.tr/kutuphane", sourceName: "Karadeniz Teknik Üniversitesi" },
+  ],
+  118853: [
+    { type: "WEBSITE", title: "Koç Üniversitesi", url: "https://www.ku.edu.tr/", sourceName: "Koç Üniversitesi" },
+    { type: "STUDENT_AFFAIRS", title: "Kayıt ve Öğrenci İşleri", url: "https://registrar.ku.edu.tr/", sourceName: "Koç Üniversitesi" },
+    { type: "ACADEMIC_CALENDAR", title: "Akademik takvim", url: "https://registrar.ku.edu.tr/tr/academic-calendar/", sourceName: "Koç Üniversitesi" },
+    { type: "LIBRARY", title: "Suna Kıraç Kütüphanesi", url: "https://library.ku.edu.tr/", sourceName: "Koç Üniversitesi" },
+  ],
+  123400: [
+    { type: "WEBSITE", title: "Sabancı Üniversitesi", url: "https://www.sabanciuniv.edu/tr", sourceName: "Sabancı Üniversitesi" },
+    { type: "STUDENT_AFFAIRS", title: "Öğrenci kaynakları", url: "https://www.sabanciuniv.edu/tr/akademik/kayit-ve-basvuru/ogrenci-kaynaklari", sourceName: "Sabancı Üniversitesi" },
+    { type: "ACADEMIC_CALENDAR", title: "Akademik takvim", url: "https://www.sabanciuniv.edu/tr/akademik-takvim", sourceName: "Sabancı Üniversitesi" },
+    { type: "LIBRARY", title: "Bilgi Merkezi", url: "https://library.sabanciuniv.edu/", sourceName: "Sabancı Üniversitesi" },
+  ],
+  362386: [
+    { type: "WEBSITE", title: "Bursa Uludağ Üniversitesi", url: "https://www.uludag.edu.tr/", sourceName: "Bursa Uludağ Üniversitesi" },
+    { type: "STUDENT_AFFAIRS", title: "Öğrenci İşleri Daire Başkanlığı", url: "https://www.uludag.edu.tr/oidb", sourceName: "Bursa Uludağ Üniversitesi" },
+    { type: "ACADEMIC_CALENDAR", title: "Akademik takvim", url: "https://www.uludag.edu.tr/oidb/akademik-takvim-69873", sourceName: "Bursa Uludağ Üniversitesi" },
+    { type: "LIBRARY", title: "Kütüphane ve Dokümantasyon", url: "https://www.uludag.edu.tr/kutuphane", sourceName: "Bursa Uludağ Üniversitesi" },
+  ],
   102738: [
     { type: "WEBSITE", title: "Ankara Üniversitesi", url: "https://www.ankara.edu.tr/", sourceName: "Ankara Üniversitesi" },
   ],
@@ -115,6 +167,12 @@ const universitySpecificLinks: Readonly<Record<number, readonly OfficialUniversi
     },
   ],
 };
+
+export const featuredUniversityExternalIds = Object.freeze(
+  Object.keys(universitySpecificLinks)
+    .map(Number)
+    .sort((left, right) => left - right),
+);
 
 export function officialLinksForUniversity(externalId: number | null): OfficialUniversityLink[] {
   const catalogLink: OfficialUniversityLink = {

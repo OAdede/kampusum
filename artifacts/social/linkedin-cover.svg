@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1128" height="191" viewBox="0 0 1128 191" role="img" aria-labelledby="title desc">
+  <title id="title">Kampüsüm LinkedIn kapak görseli</title>
+  <desc id="desc">Kampüsün tek bir akışta sloganlı lacivert Kampüsüm marka kapağı</desc>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#101d35"/>
+      <stop offset="0.58" stop-color="#13213c"/>
+      <stop offset="1" stop-color="#1e3155"/>
+    </linearGradient>
+    <linearGradient id="blueGlow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3569e9" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#2457d6" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="1.4" cy="1.4" r="1.4" fill="#ffffff" fill-opacity="0.08"/>
+    </pattern>
+    <filter id="softGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+  </defs>
+
+  <rect width="1128" height="191" fill="url(#background)"/>
+  <rect width="1128" height="191" fill="url(#dots)"/>
+
+  <circle cx="1026" cy="42" r="128" fill="#2457d6" fill-opacity="0.18"/>
+  <circle cx="1082" cy="150" r="94" fill="#f5b942" fill-opacity="0.11"/>
+  <circle cx="912" cy="92" r="62" fill="url(#blueGlow)" filter="url(#softGlow)"/>
+
+  <path d="M0 159 C170 117 292 186 448 146 C617 102 729 172 876 130 C976 102 1059 103 1128 117 V191 H0 Z" fill="#ffffff" fill-opacity="0.035"/>
+  <path d="M0 173 C148 143 297 198 443 160 C610 116 756 187 896 147 C987 121 1062 124 1128 135" fill="none" stroke="#83a6ff" stroke-opacity="0.18" stroke-width="1.5"/>
+
+  <g transform="translate(58 48)">
+    <rect width="76" height="76" rx="23" fill="#2457d6"/>
+    <path d="M56 0 H76 V21 C65 19 57 11 56 0 Z" fill="#f5b942"/>
+    <path d="M19 17 V59 M19 39 L51 16 M20 39 L52 60" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <g transform="translate(178 42)" font-family="Segoe UI, Arial, sans-serif">
+    <text x="0" y="18" fill="#83a6ff" font-size="11" font-weight="700" letter-spacing="3.2">KAMPÜSÜM ÖĞRENCİ AĞI</text>
+    <text x="0" y="70" fill="#ffffff" font-size="35" font-weight="750" letter-spacing="-1.35">Kampüsün tek bir akışta.</text>
+    <text x="1" y="102" fill="#d8e4ff" fill-opacity="0.78" font-size="14" font-weight="550">Etkinlikler  •  Topluluklar  •  Kaynaklar  •  Bağlantılar</text>
+  </g>
+
+  <g transform="translate(878 132)" font-family="Segoe UI, Arial, sans-serif">
+    <rect width="205" height="35" rx="17.5" fill="#f5b942"/>
+    <circle cx="19" cy="17.5" r="4" fill="#13213c"/>
+    <text x="34" y="22.5" fill="#13213c" font-size="12" font-weight="700">kampusum-ecru.vercel.app</text>
+  </g>
+</svg>

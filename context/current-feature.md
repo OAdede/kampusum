@@ -77,3 +77,8 @@ Production live; 20-user synthetic pilot and release checks passing
   HTTP requests, verifies cross-campus boundaries, messaging, immutable report
   evidence and account deletion, then drops the schema. The run also caught and
   fixed stale community/post counters during account deletion.
+- 2026-07-17: Expanded verified official campus links from 11 to 20 universities,
+  added a moderator-facing official event review queue and admin event-source
+  health/creation panel, and connected privacy-friendly Vercel Analytics and
+  Speed Insights. Added manifest, sitemap, robots policy and a generated social
+  sharing image without exposing authenticated campus routes to crawlers.

@@ -25,9 +25,12 @@ uygulamada buluşturan bağımsız bir öğrenci ağıdır.
 - Beğeni, yanıt, etkinlik, bağlantı ve mesaj hareketleri için canlı bildirim merkezi
 - Kullanıcı engelleme, değişmez şikâyet kanıtı, moderasyon kuyruğu ve denetlenebilir yönetim geçmişi
 - Resmî RSS/ICS etkinlik kaynakları, fingerprint tabanlı tekrar engelleme ve moderatör onay kuyruğu
+- Moderasyon ekranında resmî etkinlik adaylarını onaylama/reddetme, kaynak ekleme ve kaynak sağlık takibi
+- 20 öne çıkan üniversite için doğrulanmış resmî site, öğrenci işleri, akademik takvim, kütüphane ve etkinlik bağlantıları
 - Askıya alınmış hesap akışı ile kullanım koşulları, gizlilik ve topluluk kuralları sayfaları
 - Gerçek profil istatistikleri, veri dışa aktarma ve tekrar çalıştırılabilir arka plan işleriyle güvenli hesap silme
 - Telefon, tablet ve masaüstüne uyumlu arayüz
+- Vercel Web Analytics, Speed Insights, sosyal paylaşım görseli, sitemap, robots ve kurulabilir uygulama manifesti
 - Servis anahtarları olmadan çalışan güvenli yerel demo modu
 
 ## Teknoloji
