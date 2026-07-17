@@ -2,7 +2,7 @@ import "dotenv/config";
 
 import { PrismaPg } from "@prisma/adapter-pg";
 import { globalStarterPosts, globalStarterResources, SYSTEM_EDITOR_USER_ID } from "../src/data/global-starter-content";
-import { officialLinksForUniversity } from "../src/data/university-links";
+import { featuredUniversityExternalIds, officialLinksForUniversity } from "../src/data/university-links";
 import { universityCatalog } from "../src/data/universities";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { normalizePostgresConnectionString, postgresSchemaFromConnectionString } from "../src/lib/database-url";
@@ -17,20 +17,6 @@ const prisma = new PrismaClient({
     { schema: postgresSchemaFromConnectionString(connectionString) },
   ),
 });
-
-const featuredUniversityExternalIds = [
-  102738,
-  105322,
-  108163,
-  109290,
-  113082,
-  115069,
-  119094,
-  122571,
-  124902,
-  126982,
-  133520,
-] as const;
 
 async function seedGlobalContent() {
   await prisma.$transaction(async (tx) => {
