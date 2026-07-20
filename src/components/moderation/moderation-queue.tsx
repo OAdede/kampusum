@@ -89,6 +89,7 @@ export function ModerationQueue({ initialItems }: { initialItems: ModerationQueu
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="outline">{reasonLabels[item.reason]}</Badge>
+                  <Badge variant="secondary">{item.universityName}</Badge>
                   <span className="font-mono text-[11px] text-[#7b879c]">{item.subjectType}</span>
                 </div>
                 <h2 className="mt-3 font-heading text-lg font-bold text-[#13213c]">{item.subjectLabel}</h2>

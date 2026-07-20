@@ -6,12 +6,16 @@ import type { CampusViewer } from "@/lib/viewer";
 
 export async function getPendingEventCandidates(
   viewer: CampusViewer,
+  requestedUniversityId: string | null = null,
 ): Promise<EventCandidateModerationItem[]> {
   if (!hasDatabaseConfig() || viewer.id === "demo-student" || viewer.systemRole === "STUDENT") return [];
+  const universityId = viewer.systemRole === "ADMIN"
+    ? requestedUniversityId
+    : viewer.university.id;
 
   const candidates = await getPrisma().eventCandidate.findMany({
     where: {
-      universityId: viewer.university.id,
+      ...(universityId ? { universityId } : {}),
       status: "PENDING_REVIEW",
       startsAt: { gte: new Date(Date.now() - 24 * 60 * 60_000) },
     },
@@ -27,23 +31,31 @@ export async function getPendingEventCandidates(
       endsAt: true,
       canonicalUrl: true,
       detectedAt: true,
+      universityId: true,
+      university: { select: { name: true } },
       source: { select: { id: true, name: true, feedUrl: true, kind: true } },
     },
   });
 
-  return candidates.map((candidate) => ({
+  return candidates.map(({ university, ...candidate }) => ({
     ...candidate,
+    universityName: university.name,
     startsAt: candidate.startsAt.toISOString(),
     endsAt: candidate.endsAt?.toISOString() ?? null,
     detectedAt: candidate.detectedAt.toISOString(),
   }));
 }
 
-export async function getEventSourceHealth(viewer: CampusViewer): Promise<EventSourceHealthItem[]> {
+export async function getEventSourceHealth(
+  viewer: CampusViewer,
+  requestedUniversityId: string | null = null,
+): Promise<EventSourceHealthItem[]> {
   if (!hasDatabaseConfig() || viewer.id === "demo-student" || viewer.systemRole !== "ADMIN") return [];
+  const universityId = requestedUniversityId;
+  const activeCandidateCutoff = new Date(Date.now() - 24 * 60 * 60_000);
 
   const sources = await getPrisma().eventSource.findMany({
-    where: { universityId: viewer.university.id },
+    where: universityId ? { universityId } : {},
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
     select: {
       id: true,
@@ -55,12 +67,22 @@ export async function getEventSourceHealth(viewer: CampusViewer): Promise<EventS
       lastSuccessAt: true,
       consecutiveFailures: true,
       lastError: true,
-      _count: { select: { candidates: { where: { status: "PENDING_REVIEW" } } } },
+      universityId: true,
+      university: { select: { name: true } },
+      _count: {
+        select: {
+          candidates: {
+            where: { status: "PENDING_REVIEW", startsAt: { gte: activeCandidateCutoff } },
+          },
+        },
+      },
     },
   });
 
   return sources.map((source) => ({
     id: source.id,
+    universityId: source.universityId,
+    universityName: source.university.name,
     name: source.name,
     feedUrl: source.feedUrl,
     kind: source.kind,

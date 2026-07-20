@@ -2,6 +2,7 @@ import "server-only";
 
 import { NextResponse } from "next/server";
 import type { ZodType } from "zod";
+import { isTrustedMutationRequest } from "@/lib/access-control-core";
 
 export async function parseJsonBody<T>(
   request: Request,
@@ -44,5 +45,13 @@ export function rateLimitedJson(retryAfter: number): NextResponse {
   return noStoreJson(
     { error: "Çok hızlı işlem yapıyorsun. Biraz bekleyip yeniden dene." },
     { status: 429, headers: { "Retry-After": String(retryAfter) } },
+  );
+}
+
+export function rejectUntrustedMutation(request: Request): NextResponse | null {
+  if (isTrustedMutationRequest(request)) return null;
+  return noStoreJson(
+    { error: "Güvenlik doğrulaması başarısız. Sayfayı yenileyip yeniden dene." },
+    { status: 403 },
   );
 }

@@ -86,6 +86,7 @@ export function EventCandidateQueue({
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline">{candidate.universityName}</Badge>
                     <Badge variant="secondary">{candidate.source.kind}</Badge>
                     <span className="text-[11px] font-bold text-[#63708a]">{candidate.source.name}</span>
                   </div>

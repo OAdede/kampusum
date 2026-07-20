@@ -82,3 +82,21 @@ Production live; 20-user synthetic pilot and release checks passing
   health/creation panel, and connected privacy-friendly Vercel Analytics and
   Speed Insights. Added manifest, sitemap, robots policy and a generated social
   sharing image without exposing authenticated campus routes to crawlers.
+- 2026-07-17: Promoted the verified project owner account to ADMIN without
+  exposing a public role-elevation endpoint. Centralized live database role
+  checks, added same-origin protection to moderation mutations, and rebuilt the
+  responsive management page as a campus trust operations center with clear
+  queue health, loading, error, desktop and mobile navigation states.
+- 2026-07-17: Added an ADMIN-only, platform-wide activity ledger that combines
+  real registrations, account-deletion progress, posts, resources, events,
+  communities, cancellations and moderation decisions into one chronological
+  management feed. System seed content and private-message bodies are excluded.
+- 2026-07-17: Added an ADMIN-only, read-only campus feed preview. Administrators
+  can select any active university, inspect the same LOCAL plus GLOBAL post mix
+  students see, paginate safely, and return to that campus management scope
+  without changing their own profile university or creating interactions.
+- 2026-07-17: Made the regular campus-feed route role-aware. ADMIN users now see
+  the platform-wide university selector and read-only preview directly at
+  `/akis`, while students retain their campus-scoped composer and interactions.
+  The admin sidebar identity now communicates platform scope instead of implying
+  that administrative access is limited to the profile university.

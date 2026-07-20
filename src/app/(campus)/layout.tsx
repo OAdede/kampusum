@@ -42,7 +42,7 @@ export default async function CampusLayout({ children }: { children: React.React
           {children}
         </main>
       </div>
-      <MobileNav />
+      <MobileNav systemRole={viewer.systemRole} />
     </div>
   );
 }

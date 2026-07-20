@@ -1,33 +1,94 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { AdminCommandHeader } from "@/components/moderation/admin-command-header";
+import { AdminActivityFeed } from "@/components/moderation/admin-activity-feed";
+import { ManagementScopeBar } from "@/components/moderation/management-scope-bar";
 import { EventCandidateQueue } from "@/components/moderation/event-candidate-queue";
 import { EventSourceHealth } from "@/components/moderation/event-source-health";
 import { ModerationQueue } from "@/components/moderation/moderation-queue";
 import { SuspendedUsers } from "@/components/moderation/suspended-users";
 import { getEventSourceHealth, getPendingEventCandidates } from "@/lib/event-moderation";
 import { getModerationQueue, getSuspendedUsers } from "@/lib/moderation";
-import { requireCampusViewer } from "@/lib/viewer";
+import {
+  isCampusAdminViewer,
+  requireCampusModeratorViewer,
+} from "@/lib/access-control";
+import { getAdminActivity } from "@/lib/admin-activity";
+import { resolveManagementScope } from "@/lib/management-scope";
+import { entityIdSchema } from "@/lib/validators";
 
-export default async function ModerationPage() {
-  const viewer = await requireCampusViewer();
-  if (!viewer || viewer.systemRole === "STUDENT") notFound();
-  const [items, suspendedUsers, eventCandidates, eventSources] = await Promise.all([
-    getModerationQueue(viewer),
-    getSuspendedUsers(viewer),
-    getPendingEventCandidates(viewer),
-    getEventSourceHealth(viewer),
+export const metadata: Metadata = {
+  title: "Yönetim merkezi",
+};
+
+export default async function ModerationPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ universite?: string | string[] }>;
+}) {
+  const viewer = await requireCampusModeratorViewer();
+  if (!viewer) notFound();
+  const adminViewer = isCampusAdminViewer(viewer) ? viewer : null;
+  const rawUniversityId = (await searchParams).universite;
+  const requestedUniversityId = typeof rawUniversityId === "string"
+    ? entityIdSchema.safeParse(rawUniversityId).data ?? null
+    : null;
+  const scope = await resolveManagementScope(viewer, requestedUniversityId);
+  const [items, suspendedUsers, eventCandidates, eventSources, adminActivity] = await Promise.all([
+    getModerationQueue(viewer, scope.universityId),
+    getSuspendedUsers(viewer, scope.universityId),
+    getPendingEventCandidates(viewer, scope.universityId),
+    getEventSourceHealth(viewer, scope.universityId),
+    adminViewer ? getAdminActivity(adminViewer, scope.universityId) : Promise.resolve(null),
   ]);
 
+  const unhealthySourceCount = eventSources.filter(
+    (source) => source.status !== "ACTIVE" || source.consecutiveFailures > 0,
+  ).length;
+
   return (
-    <div className="mx-auto max-w-[1120px]">
-      <header className="mb-6">
-        <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#7b879c]">Güven ve topluluk</p>
-        <h1 className="mt-2 font-heading text-3xl font-bold tracking-[-0.04em] text-[#13213c]">Moderasyon kuyruğu</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#63708a]">Kullanıcı bildirimlerini kanıta göre incele. Her karar kampüs, içerik ve moderatör bilgisiyle kayıt altına alınır.</p>
-      </header>
-      <EventCandidateQueue initialCandidates={eventCandidates} />
-      <ModerationQueue initialItems={items} />
-      <SuspendedUsers initialUsers={suspendedUsers} />
-      {viewer.systemRole === "ADMIN" && <EventSourceHealth initialSources={eventSources} />}
+    <div className="mx-auto max-w-[1220px]">
+      <AdminCommandHeader
+        role={viewer.systemRole}
+        universityName={scope.label}
+        isPlatformWide={scope.isPlatformWide}
+        openReportCount={items.length}
+        pendingEventCount={eventCandidates.length}
+        suspendedUserCount={suspendedUsers.length}
+        eventSourceCount={eventSources.length}
+        unhealthySourceCount={unhealthySourceCount}
+        recentActivityCount={adminActivity?.items.length ?? 0}
+      />
+      {adminViewer && (
+        <ManagementScopeBar
+          universities={scope.universities}
+          selectedUniversityId={scope.universityId}
+          scopeLabel={scope.label}
+        />
+      )}
+      {adminActivity && (
+        <div id="platform-hareketleri" className="scroll-mt-24">
+          <AdminActivityFeed activity={adminActivity} scopeLabel={scope.label} />
+        </div>
+      )}
+      <div id="resmi-etkinlikler" className="scroll-mt-24">
+        <EventCandidateQueue initialCandidates={eventCandidates} />
+      </div>
+      <div id="kullanici-bildirimleri" className="scroll-mt-24">
+        <ModerationQueue initialItems={items} />
+      </div>
+      <div id="kisitli-hesaplar" className="scroll-mt-24">
+        <SuspendedUsers initialUsers={suspendedUsers} />
+      </div>
+      {viewer.systemRole === "ADMIN" && (
+        <div id="etkinlik-kaynaklari" className="scroll-mt-24">
+          <EventSourceHealth
+            initialSources={eventSources}
+            universities={scope.universities}
+            selectedUniversityId={scope.universityId}
+          />
+        </div>
+      )}
     </div>
   );
 }

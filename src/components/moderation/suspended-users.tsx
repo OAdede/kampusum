@@ -54,13 +54,13 @@ export function SuspendedUsers({ initialUsers }: { initialUsers: SuspendedCampus
         </div>
       </div>
       {users.length === 0 ? (
-        <p className="mt-4 rounded-xl bg-[#f8f9fc] px-4 py-3 text-xs font-semibold text-[#7b879c]">Bu kampüste kısıtlı hesap yok.</p>
+        <p className="mt-4 rounded-xl bg-[#f8f9fc] px-4 py-3 text-xs font-semibold text-[#7b879c]">Bu yönetim kapsamında kısıtlı hesap yok.</p>
       ) : (
         <div className="mt-4 divide-y divide-[#e5eaf2]">
           {users.map((user) => (
             <div key={user.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center">
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-extrabold text-[#273550]">{user.name}</p><span className="rounded-full bg-[#f1f4f8] px-2 py-0.5 font-mono text-[10px] text-[#63708a]">{user.systemRole}</span></div>
+                <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-extrabold text-[#273550]">{user.name}</p><span className="rounded-full bg-[#f1f4f8] px-2 py-0.5 font-mono text-[10px] text-[#63708a]">{user.systemRole}</span><span className="rounded-full bg-[#e8efff] px-2 py-0.5 text-[10px] font-bold text-[#2457d6]">{user.universityName}</span></div>
                 <p className="mt-1 text-xs text-[#7b879c]">{user.email} · {new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(new Date(user.suspendedAt))}</p>
                 <p className="mt-2 text-xs font-semibold leading-5 text-[#705b59]">{user.reason}</p>
               </div>

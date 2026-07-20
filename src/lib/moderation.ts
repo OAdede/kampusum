@@ -8,11 +8,20 @@ function truncate(value: string, length = 220): string {
   return value.length > length ? `${value.slice(0, length).trim()}…` : value;
 }
 
-export async function getModerationQueue(viewer: CampusViewer): Promise<ModerationQueueItem[]> {
+export async function getModerationQueue(
+  viewer: CampusViewer,
+  requestedUniversityId: string | null = null,
+): Promise<ModerationQueueItem[]> {
   if (!hasDatabaseConfig() || viewer.id === "demo-student" || viewer.systemRole === "STUDENT") return [];
   const prisma = getPrisma();
+  const universityId = viewer.systemRole === "ADMIN"
+    ? requestedUniversityId
+    : viewer.university.id;
   const reports = await prisma.contentReport.findMany({
-    where: { universityId: viewer.university.id, status: { in: ["OPEN", "REVIEWED"] } },
+    where: {
+      ...(universityId ? { universityId } : {}),
+      status: { in: ["OPEN", "REVIEWED"] },
+    },
     orderBy: { createdAt: "asc" },
     take: 100,
     select: {
@@ -22,42 +31,53 @@ export async function getModerationQueue(viewer: CampusViewer): Promise<Moderati
       reason: true,
       details: true,
       createdAt: true,
+      universityId: true,
+      university: { select: { name: true } },
       reporter: { select: { name: true, email: true } },
       evidence: { select: { authorId: true, snapshot: true } },
     },
   });
 
   return Promise.all(reports.map(async (report) => {
-    const where = { id: report.subjectId, universityId: viewer.university.id };
+    const localWhere = { id: report.subjectId, universityId: report.universityId };
+    const contentScopeWhere = viewer.systemRole === "ADMIN"
+      ? {
+          OR: [
+            { scope: "LOCAL" as const, universityId: report.universityId },
+            { scope: "GLOBAL" as const, universityId: null },
+          ],
+        }
+      : { scope: "LOCAL" as const, universityId: report.universityId };
+    const contentWhere = { id: report.subjectId, ...contentScopeWhere };
     type SubjectOwner = { id: string; name: string | null; role: "STUDENT" | "MODERATOR" | "ADMIN" };
     let subject: { label: string; preview: string; owner?: SubjectOwner } | null = null;
     if (report.subjectType === "POST") {
-      const value = await prisma.post.findFirst({ where, select: { content: true, author: { select: { id: true, name: true, role: true } } } });
+      const value = await prisma.post.findFirst({ where: contentWhere, select: { content: true, author: { select: { id: true, name: true, role: true } } } });
       if (value) subject = { label: "Gönderi", preview: value.content, owner: value.author };
     } else if (report.subjectType === "REPLY") {
       const value = await prisma.postReply.findFirst({
-        where: { id: report.subjectId, post: { universityId: viewer.university.id } },
+        where: { id: report.subjectId, post: contentScopeWhere },
         select: { content: true, author: { select: { id: true, name: true, role: true } } },
       });
       if (value) subject = { label: "Yanıt", preview: value.content, owner: value.author };
     } else if (report.subjectType === "RESOURCE") {
-      const value = await prisma.resource.findFirst({ where, select: { title: true, description: true, owner: { select: { id: true, name: true, role: true } } } });
+      const value = await prisma.resource.findFirst({ where: contentWhere, select: { title: true, description: true, owner: { select: { id: true, name: true, role: true } } } });
       if (value) subject = { label: value.title, preview: value.description || "Açıklama yok.", owner: value.owner };
     } else if (report.subjectType === "EVENT") {
-      const value = await prisma.event.findFirst({ where, select: { title: true, description: true, createdBy: { select: { id: true, name: true, role: true } } } });
+      const value = await prisma.event.findFirst({ where: contentWhere, select: { title: true, description: true, createdBy: { select: { id: true, name: true, role: true } } } });
       if (value?.createdBy) subject = { label: value.title, preview: value.description || "Açıklama yok.", owner: value.createdBy };
     } else if (report.subjectType === "COMMUNITY") {
-      const value = await prisma.community.findFirst({ where, select: { name: true, description: true, createdBy: { select: { id: true, name: true, role: true } } } });
+      const value = await prisma.community.findFirst({ where: localWhere, select: { name: true, description: true, createdBy: { select: { id: true, name: true, role: true } } } });
       if (value?.createdBy) subject = { label: value.name, preview: value.description || "Açıklama yok.", owner: value.createdBy };
     } else if (report.subjectType === "MESSAGE") {
       const value = await prisma.directMessage.findFirst({
-        where: { id: report.subjectId, conversation: { universityId: viewer.university.id } },
+        where: { id: report.subjectId, conversation: { universityId: report.universityId } },
         select: { body: true, sender: { select: { id: true, name: true, role: true } } },
       });
       if (value?.sender) subject = { label: "Özel mesaj", preview: value.body || "Mesaj silinmiş.", owner: value.sender };
     } else {
       const value = await prisma.user.findFirst({
-        where: { id: report.subjectId, universityId: viewer.university.id },
+        where: localWhere,
         select: { id: true, name: true, headline: true, bio: true, role: true },
       });
       if (value) subject = {
@@ -83,6 +103,8 @@ export async function getModerationQueue(viewer: CampusViewer): Promise<Moderati
 
     return {
       id: report.id,
+      universityId: report.universityId,
+      universityName: report.university.name,
       subjectType: report.subjectType as ModerationQueueItem["subjectType"],
       subjectId: report.subjectId,
       subjectLabel: subject?.label || (report.subjectType === "USER" ? "Profil artık bulunmuyor" : "İçerik artık bulunmuyor"),
@@ -98,20 +120,40 @@ export async function getModerationQueue(viewer: CampusViewer): Promise<Moderati
   }));
 }
 
-export async function getSuspendedUsers(viewer: CampusViewer): Promise<SuspendedCampusUser[]> {
+export async function getSuspendedUsers(
+  viewer: CampusViewer,
+  requestedUniversityId: string | null = null,
+): Promise<SuspendedCampusUser[]> {
   if (!hasDatabaseConfig() || viewer.id === "demo-student" || viewer.systemRole === "STUDENT") return [];
+  const universityId = viewer.systemRole === "ADMIN"
+    ? requestedUniversityId
+    : viewer.university.id;
   const users = await getPrisma().user.findMany({
-    where: { universityId: viewer.university.id, accountStatus: "SUSPENDED" },
+    where: {
+      ...(universityId ? { universityId } : {}),
+      accountStatus: "SUSPENDED",
+    },
     orderBy: { suspendedAt: "desc" },
     take: 100,
-    select: { id: true, name: true, email: true, suspensionReason: true, suspendedAt: true, role: true },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      suspensionReason: true,
+      suspendedAt: true,
+      role: true,
+      universityId: true,
+      university: { select: { name: true } },
+    },
   });
-  return users.map((user) => ({
+  return users.flatMap((user) => user.universityId ? [{
     id: user.id,
+    universityId: user.universityId,
+    universityName: user.university?.name ?? "Üniversite bilgisi yok",
     name: user.name || "Kampüs kullanıcısı",
     email: user.email || "E-posta yok",
     reason: user.suspensionReason || "Gerekçe kaydedilmemiş.",
     suspendedAt: (user.suspendedAt || new Date()).toISOString(),
     systemRole: user.role,
-  }));
+  }] : []);
 }

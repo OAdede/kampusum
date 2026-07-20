@@ -1,17 +1,19 @@
-import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { noStoreJson, parseJsonBody, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
+import { requireActiveAdminViewer } from "@/lib/access-control";
 import { EventCandidateReviewError, reviewEventCandidate } from "@/lib/event-candidate-review";
 import { hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { adminEventCandidateReviewSchema } from "@/lib/validators";
-import { requireApiViewer } from "@/lib/viewer";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const viewer = await requireApiViewer();
-  if (!viewer || viewer.systemRole !== "ADMIN" || viewer.accountStatus !== "ACTIVE") {
+  const viewer = await requireActiveAdminViewer();
+  if (!viewer) {
     return noStoreJson({ error: "Yönetici yetkisi gerekli." }, { status: 403 });
   }
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   if (!hasDatabaseConfig() || viewer.id === "demo-student") {
     return noStoreJson({ error: "Canlı veritabanı gerekli." }, { status: 503 });
   }

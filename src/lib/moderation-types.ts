@@ -1,5 +1,7 @@
 export interface ModerationQueueItem {
   id: string;
+  universityId: string;
+  universityName: string;
   subjectType: "POST" | "REPLY" | "RESOURCE" | "EVENT" | "COMMUNITY" | "USER" | "MESSAGE";
   subjectId: string;
   subjectLabel: string;
@@ -15,6 +17,8 @@ export interface ModerationQueueItem {
 
 export interface SuspendedCampusUser {
   id: string;
+  universityId: string;
+  universityName: string;
   name: string;
   email: string;
   reason: string;

@@ -1,16 +1,18 @@
-import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { noStoreJson, parseJsonBody, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
+import { requireCampusModeratorViewer } from "@/lib/access-control";
 import { EventCandidateReviewError, reviewEventCandidate } from "@/lib/event-candidate-review";
 import { hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { entityIdSchema, eventCandidateModerationSchema } from "@/lib/validators";
-import { requireCampusViewer } from "@/lib/viewer";
 
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ candidateId: string }> },
 ) {
-  const viewer = await requireCampusViewer();
-  if (!viewer || viewer.systemRole === "STUDENT") return noStoreJson({ error: "Moderatör yetkisi gerekli." }, { status: 403 });
+  const viewer = await requireCampusModeratorViewer();
+  if (!viewer) return noStoreJson({ error: "Moderatör yetkisi gerekli." }, { status: 403 });
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   if (!hasDatabaseConfig() || viewer.id === "demo-student") return noStoreJson({ error: "Canlı veritabanı gerekli." }, { status: 503 });
   const candidateId = entityIdSchema.safeParse((await params).candidateId);
   if (!candidateId.success) return noStoreJson({ error: candidateId.error.issues[0]?.message }, { status: 400 });
@@ -25,7 +27,7 @@ export async function PATCH(
       action: parsed.data.action,
       rejectionReason: parsed.data.rejectionReason,
       reviewerId: viewer.id,
-      universityId: viewer.university.id,
+      universityId: viewer.systemRole === "ADMIN" ? undefined : viewer.university.id,
     });
     return noStoreJson({ success: true, data: result });
   } catch (error) {

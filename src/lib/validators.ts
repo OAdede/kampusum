@@ -246,6 +246,7 @@ export const adminEventCandidateReviewSchema = z
 
 export const eventSourceInputSchema = z
   .object({
+    universityId: entityIdSchema,
     name: z.string().trim().min(3).max(160),
     feedUrl: z.string().trim().url().max(2048),
     kind: z.enum(["RSS", "ICS", "SDU_JSON"]),

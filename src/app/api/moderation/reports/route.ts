@@ -1,15 +1,17 @@
-import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { noStoreJson, parseJsonBody, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
+import { requireCampusModeratorViewer } from "@/lib/access-control";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { revokeStoredObject } from "@/lib/stored-objects";
 import { moderationInputSchema } from "@/lib/validators";
-import { requireCampusViewer } from "@/lib/viewer";
 
 export async function PATCH(request: Request) {
-  const viewer = await requireCampusViewer();
-  if (!viewer || viewer.systemRole === "STUDENT") {
+  const viewer = await requireCampusModeratorViewer();
+  if (!viewer) {
     return noStoreJson({ error: "Moderatör yetkisi gerekli." }, { status: 403 });
   }
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   if (!hasDatabaseConfig() || viewer.id === "demo-student") {
     return noStoreJson({ error: "Moderasyon için canlı veritabanı gerekli." }, { status: 503 });
   }
@@ -20,9 +22,13 @@ export async function PATCH(request: Request) {
 
   const prisma = getPrisma();
   const report = await prisma.contentReport.findFirst({
-    where: { id: parsed.data.reportId, universityId: viewer.university.id },
+    where: {
+      id: parsed.data.reportId,
+      ...(viewer.systemRole === "ADMIN" ? {} : { universityId: viewer.university.id }),
+    },
     select: {
       id: true,
+      universityId: true,
       reporterId: true,
       subjectType: true,
       subjectId: true,
@@ -37,15 +43,16 @@ export async function PATCH(request: Request) {
   if (report.subjectType === "USER" && !["DISMISS", "SUSPEND"].includes(parsed.data.action)) {
     return noStoreJson({ error: "Profil bildiriminde yalnızca ihlal yok veya hesabı kısıtla kararı verilebilir." }, { status: 400 });
   }
+  const reportUniversityId = report.universityId;
 
   const subjectScopeWhere = viewer.systemRole === "ADMIN"
     ? {
         OR: [
-          { scope: "LOCAL" as const, universityId: viewer.university.id },
+          { scope: "LOCAL" as const, universityId: reportUniversityId },
           { scope: "GLOBAL" as const, universityId: null },
         ],
       }
-    : { scope: "LOCAL" as const, universityId: viewer.university.id };
+    : { scope: "LOCAL" as const, universityId: reportUniversityId };
   const subjectWhere = { id: report.subjectId, ...subjectScopeWhere };
   let owner: { id: string; role: "STUDENT" | "MODERATOR" | "ADMIN" } | null = null;
   let subjectExists = false;
@@ -75,18 +82,18 @@ export async function PATCH(request: Request) {
     owner = value?.createdBy || null;
     subjectExists = Boolean(value);
   } else if (report.subjectType === "COMMUNITY") {
-    const value = await prisma.community.findFirst({ where: { id: report.subjectId, universityId: viewer.university.id }, select: { createdBy: { select: { id: true, role: true } } } });
+    const value = await prisma.community.findFirst({ where: { id: report.subjectId, universityId: reportUniversityId }, select: { createdBy: { select: { id: true, role: true } } } });
     owner = value?.createdBy || null;
     subjectExists = Boolean(value);
   } else if (report.subjectType === "MESSAGE") {
     const value = await prisma.directMessage.findFirst({
-      where: { id: report.subjectId, conversation: { universityId: viewer.university.id } },
+      where: { id: report.subjectId, conversation: { universityId: reportUniversityId } },
       select: { sender: { select: { id: true, role: true } } },
     });
     owner = value?.sender || null;
     subjectExists = Boolean(value);
   } else {
-    owner = await prisma.user.findFirst({ where: { id: report.subjectId, universityId: viewer.university.id }, select: { id: true, role: true } });
+    owner = await prisma.user.findFirst({ where: { id: report.subjectId, universityId: reportUniversityId }, select: { id: true, role: true } });
     subjectExists = Boolean(owner);
   }
 
@@ -189,7 +196,7 @@ export async function PATCH(request: Request) {
       await tx.moderationAction.create({
         data: {
           moderatorId: viewer.id,
-          universityId: viewer.university.id,
+          universityId: reportUniversityId,
           reportId: report.id,
           subjectType: report.subjectType,
           subjectId: report.subjectId,
@@ -204,7 +211,7 @@ export async function PATCH(request: Request) {
           data: [...recipients].map((userId) => ({
             userId,
             actorId: viewer.id,
-            universityId: viewer.university.id,
+            universityId: reportUniversityId,
             type: "MODERATION" as const,
             title: parsed.data.action === "DISMISS" ? "Bildirim incelendi" : parsed.data.action === "SUSPEND" ? "Hesap erişimi sınırlandı" : "Moderasyon işlemi tamamlandı",
             body: parsed.data.action === "DISMISS"

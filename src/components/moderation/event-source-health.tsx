@@ -17,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { EventSourceHealthItem } from "@/lib/event-moderation-types";
+import type { ManagementUniversityOption } from "@/lib/management-scope";
 
 const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
   dateStyle: "medium",
@@ -24,10 +25,21 @@ const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
   timeZone: "Europe/Istanbul",
 });
 
-export function EventSourceHealth({ initialSources }: { initialSources: EventSourceHealthItem[] }) {
+export function EventSourceHealth({
+  initialSources,
+  universities,
+  selectedUniversityId,
+}: {
+  initialSources: EventSourceHealthItem[];
+  universities: ManagementUniversityOption[];
+  selectedUniversityId: string | null;
+}) {
   const [sources, setSources] = useState(initialSources);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const sourceUniversities = selectedUniversityId
+    ? universities.filter((university) => university.id === selectedUniversityId)
+    : universities;
 
   const addSource = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -38,6 +50,7 @@ export function EventSourceHealth({ initialSources }: { initialSources: EventSou
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          universityId: String(form.get("universityId") || ""),
           name: String(form.get("name") || ""),
           feedUrl: String(form.get("feedUrl") || ""),
           kind: String(form.get("kind") || "RSS"),
@@ -46,7 +59,7 @@ export function EventSourceHealth({ initialSources }: { initialSources: EventSou
       });
       const payload = (await response.json()) as {
         error?: string;
-        data?: Pick<EventSourceHealthItem, "id" | "name" | "feedUrl" | "kind" | "status">;
+        data?: Pick<EventSourceHealthItem, "id" | "universityId" | "universityName" | "name" | "feedUrl" | "kind" | "status">;
       };
       if (!response.ok || !payload.data) throw new Error(payload.error || "Etkinlik kaynağı eklenemedi.");
 
@@ -90,6 +103,21 @@ export function EventSourceHealth({ initialSources }: { initialSources: EventSou
             <form onSubmit={addSource}>
               <DialogHeader><DialogTitle className="font-heading text-xl">Resmî etkinlik kaynağı ekle</DialogTitle><DialogDescription>Kaynak adresi sunucu tarafında özel ağ ve yönlendirme güvenlik kontrollerinden geçirilir.</DialogDescription></DialogHeader>
               <div className="mt-5 grid gap-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="source-university">Üniversite</Label>
+                  <select
+                    id="source-university"
+                    name="universityId"
+                    required
+                    defaultValue={selectedUniversityId ?? ""}
+                    className="h-9 min-w-0 rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus:ring-2 focus:ring-ring/50"
+                  >
+                    <option value="" disabled>Üniversite seç</option>
+                    {sourceUniversities.map((university) => (
+                      <option key={university.id} value={university.id}>{university.name}</option>
+                    ))}
+                  </select>
+                </div>
                 <div className="grid gap-2"><Label htmlFor="source-name">Kaynak adı</Label><Input id="source-name" name="name" required minLength={3} maxLength={160} placeholder="Üniversite resmî etkinlikleri" /></div>
                 <div className="grid gap-2"><Label htmlFor="source-url">RSS veya ICS adresi</Label><Input id="source-url" name="feedUrl" type="url" required maxLength={2048} placeholder="https://universite.edu.tr/etkinlikler.rss" /></div>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -110,7 +138,7 @@ export function EventSourceHealth({ initialSources }: { initialSources: EventSou
       </div>
 
       {sources.length === 0 ? (
-        <p className="mt-4 rounded-xl border border-dashed border-[#cfd7e4] px-4 py-6 text-center text-xs font-semibold text-[#63708a]">Bu kampüs için otomatik etkinlik kaynağı tanımlanmamış. Öğrenciler yine elle etkinlik yayınlayabilir.</p>
+        <p className="mt-4 rounded-xl border border-dashed border-[#cfd7e4] px-4 py-6 text-center text-xs font-semibold text-[#63708a]">Bu yönetim kapsamında otomatik etkinlik kaynağı tanımlanmamış. Öğrenciler yine elle etkinlik yayınlayabilir.</p>
       ) : (
         <div className="mt-4 divide-y divide-[#e5eaf2]">
           {sources.map((source) => {
@@ -120,7 +148,7 @@ export function EventSourceHealth({ initialSources }: { initialSources: EventSou
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                   <span className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg ${healthy ? "bg-[#e5f6ee] text-[#2d8a62]" : "bg-[#fff1e5] text-[#b56b2f]"}`}>{healthy ? <CheckCircle2 className="size-4" /> : <AlertTriangle className="size-4" />}</span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-extrabold text-[#273550]">{source.name}</h3><Badge variant="outline">{source.kind}</Badge><Badge variant={healthy ? "secondary" : "outline"}>{source.status}</Badge></div>
+                    <div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-extrabold text-[#273550]">{source.name}</h3><Badge variant="secondary">{source.universityName}</Badge><Badge variant="outline">{source.kind}</Badge><Badge variant={healthy ? "secondary" : "outline"}>{source.status}</Badge></div>
                     <a href={source.feedUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex max-w-full items-center gap-1 truncate text-[11px] font-semibold text-[#2457d6] hover:underline">{source.feedUrl}<ExternalLink className="size-3 shrink-0" /></a>
                     <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] font-semibold text-[#7b879c]"><span>Son başarı: {source.lastSuccessAt ? dateFormatter.format(new Date(source.lastSuccessAt)) : "Henüz yok"}</span><span>Sonraki tarama: {dateFormatter.format(new Date(source.nextFetchAt))}</span><span>{source.pendingCandidateCount} bekleyen aday</span></div>
                     {source.lastError && <p className="mt-2 rounded-lg bg-[#fff4e8] px-3 py-2 text-[10px] font-semibold leading-4 text-[#8a5d32]">{source.lastError}</p>}

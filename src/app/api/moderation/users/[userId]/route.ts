@@ -1,14 +1,16 @@
-import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { noStoreJson, parseJsonBody, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
+import { requireCampusModeratorViewer } from "@/lib/access-control";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { entityIdSchema, userModerationInputSchema } from "@/lib/validators";
-import { requireCampusViewer } from "@/lib/viewer";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ userId: string }> }) {
-  const viewer = await requireCampusViewer();
-  if (!viewer || viewer.systemRole === "STUDENT") {
+  const viewer = await requireCampusModeratorViewer();
+  if (!viewer) {
     return noStoreJson({ error: "Moderatör yetkisi gerekli." }, { status: 403 });
   }
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   if (!hasDatabaseConfig() || viewer.id === "demo-student") {
     return noStoreJson({ error: "Moderasyon için canlı veritabanı gerekli." }, { status: 503 });
   }
@@ -21,10 +23,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ us
 
   const prisma = getPrisma();
   const target = await prisma.user.findFirst({
-    where: { id: userId.data, universityId: viewer.university.id },
-    select: { id: true, role: true, accountStatus: true },
+    where: {
+      id: userId.data,
+      ...(viewer.systemRole === "ADMIN" ? {} : { universityId: viewer.university.id }),
+    },
+    select: { id: true, universityId: true, role: true, accountStatus: true },
   });
-  if (!target) return noStoreJson({ error: "Kullanıcı bulunamadı." }, { status: 404 });
+  if (!target?.universityId) return noStoreJson({ error: "Kampüs kullanıcısı bulunamadı." }, { status: 404 });
+  const targetUniversityId = target.universityId;
   if (target.role !== "STUDENT" && viewer.systemRole !== "ADMIN") {
     return noStoreJson({ error: "Moderatör veya yönetici hesabını yalnızca yönetici geri açabilir." }, { status: 403 });
   }
@@ -41,7 +47,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ us
       await tx.moderationAction.create({
         data: {
           moderatorId: viewer.id,
-          universityId: viewer.university.id,
+          universityId: targetUniversityId,
           subjectType: "USER",
           subjectId: target.id,
           action: "USER_RESTORED",
@@ -52,7 +58,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ us
         data: {
           userId: target.id,
           actorId: viewer.id,
-          universityId: viewer.university.id,
+          universityId: targetUniversityId,
           type: "MODERATION",
           title: "Hesap erişimi yeniden açıldı",
           body: parsed.data.notes || "İnceleme sonucunda Kampüsüm hesabın yeniden kullanıma açıldı.",
