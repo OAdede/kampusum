@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Building2, Eye, Filter, Globe2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AdminStudentPreviewLaunch } from "@/components/moderation/admin-student-preview-launch";
 import type { ManagementUniversityOption } from "@/lib/management-scope";
 
 interface ManagementScopeBarProps {
@@ -41,7 +42,7 @@ export function ManagementScopeBar({
         <form
           action="/yonetim/moderasyon"
           method="get"
-          className="grid gap-2 sm:grid-cols-[minmax(230px,1fr)_auto_auto_auto] sm:items-center xl:w-[760px]"
+          className="grid gap-2 sm:grid-cols-[minmax(230px,1fr)_auto] sm:items-center xl:w-[790px]"
         >
           <label className="sr-only" htmlFor="management-university">
             Yönetilecek üniversite
@@ -59,14 +60,20 @@ export function ManagementScopeBar({
               </option>
             ))}
           </select>
-          <Button type="submit" size="sm" className="h-10 rounded-xl font-bold">
-            <Filter className="size-4" aria-hidden="true" />
-            Uygula
-          </Button>
-          {selectedUniversityId ? (
-            <>
+          <div className="flex flex-wrap gap-2 sm:col-span-2 sm:justify-end">
+            <Button type="submit" size="sm" className="h-10 rounded-xl font-bold">
+              <Filter className="size-4" aria-hidden="true" />
+              Kapsamı uygula
+            </Button>
+            {selectedUniversityId ? (
+              <>
+              <AdminStudentPreviewLaunch
+                universityId={selectedUniversityId}
+                universityName={scopeLabel}
+              />
               <Button
                 render={<Link href={`/yonetim/akis?universite=${encodeURIComponent(selectedUniversityId)}`} />}
+                nativeButton={false}
                 variant="outline"
                 size="sm"
                 className="h-10 rounded-xl border-[#2457d6]/30 font-bold text-[#2457d6]"
@@ -76,18 +83,20 @@ export function ManagementScopeBar({
               </Button>
               <Button
                 render={<Link href="/yonetim/moderasyon" />}
+                nativeButton={false}
                 variant="outline"
                 size="sm"
                 className="h-10 rounded-xl font-bold"
               >
                 Geneli göster
               </Button>
-            </>
-          ) : (
-            <span className="hidden h-10 items-center rounded-xl bg-[#edf8f3] px-3 text-[11px] font-bold text-[#2d795a] sm:flex">
-              Platform geneli aktif
-            </span>
-          )}
+              </>
+            ) : (
+              <span className="flex h-10 items-center rounded-xl bg-[#edf8f3] px-3 text-[11px] font-bold text-[#2d795a]">
+                Öğrenci görünümü için önce bir kampüs seç
+              </span>
+            )}
+          </div>
         </form>
       </div>
     </section>

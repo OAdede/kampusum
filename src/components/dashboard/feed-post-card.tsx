@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Bookmark, CheckCircle2, Heart, LoaderCircle, MessageCircle, MoreHorizontal, Pencil, Send, Trash2, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useAdminPreview } from "@/components/admin-preview/admin-preview-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +47,7 @@ interface FeedPostCardProps {
 }
 
 export function FeedPostCard({ post, compact = false, initialLikedPostIds = [], initialSavedPostIds = [], imagePriority = false }: FeedPostCardProps) {
+  const isAdminPreview = useAdminPreview();
   const { items: saved, toggle: toggleSaved } = usePersistentSet("kampusum-saved-posts", initialSavedPostIds);
   const { items: liked, toggle: toggleLiked } = usePersistentSet("kampusum-liked-posts", initialLikedPostIds);
   const [replyOpen, setReplyOpen] = useState(false);
@@ -90,6 +92,7 @@ export function FeedPostCard({ post, compact = false, initialLikedPostIds = [], 
   };
 
   const save = async () => {
+    if (isAdminPreview) return;
     const nextSaved = !isSaved;
     toggleSaved(post.id);
     setPendingAction("save");
@@ -109,6 +112,7 @@ export function FeedPostCard({ post, compact = false, initialLikedPostIds = [], 
   };
 
   const changeLike = async () => {
+    if (isAdminPreview) return;
     const nextLiked = !isLiked;
     toggleLiked(post.id);
     setLikeCount((count) => Math.max(0, count + (nextLiked ? 1 : -1)));
@@ -146,6 +150,7 @@ export function FeedPostCard({ post, compact = false, initialLikedPostIds = [], 
   };
 
   const sendReply = async () => {
+    if (isAdminPreview) return;
     if (!reply.trim()) return;
     const content = reply.trim();
     setPendingAction("reply");
@@ -270,11 +275,11 @@ export function FeedPostCard({ post, compact = false, initialLikedPostIds = [], 
             <MoreHorizontal className="size-4" /><span className="sr-only">Gönderi menüsü</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-44 rounded-xl">
-            <DropdownMenuItem onClick={() => void save()}>{isSaved ? "Kaydedilenlerden çıkar" : "Gönderiyi kaydet"}</DropdownMenuItem>
+            {!isAdminPreview && <DropdownMenuItem onClick={() => void save()}>{isSaved ? "Kaydedilenlerden çıkar" : "Gönderiyi kaydet"}</DropdownMenuItem>}
             <DropdownMenuItem onClick={() => void share()}>Bağlantıyı kopyala</DropdownMenuItem>
-            {post.canManage && <DropdownMenuItem onClick={() => setEditOpen(true)}><Pencil className="size-4" />Gönderiyi düzenle</DropdownMenuItem>}
-            {post.canManage && <DropdownMenuItem onClick={() => setConfirmAction("delete")} className="text-[#a33f37]"><Trash2 className="size-4" />Gönderiyi kaldır</DropdownMenuItem>}
-            {!post.canManage && post.authorId && <DropdownMenuItem onClick={() => setConfirmAction("block")} className="text-[#a33f37]"><UserX className="size-4" />Kullanıcıyı engelle</DropdownMenuItem>}
+            {!isAdminPreview && post.canManage && <DropdownMenuItem onClick={() => setEditOpen(true)}><Pencil className="size-4" />Gönderiyi düzenle</DropdownMenuItem>}
+            {!isAdminPreview && post.canManage && <DropdownMenuItem onClick={() => setConfirmAction("delete")} className="text-[#a33f37]"><Trash2 className="size-4" />Gönderiyi kaldır</DropdownMenuItem>}
+            {!isAdminPreview && !post.canManage && post.authorId && <DropdownMenuItem onClick={() => setConfirmAction("block")} className="text-[#a33f37]"><UserX className="size-4" />Kullanıcıyı engelle</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
       </header>
@@ -288,14 +293,14 @@ export function FeedPostCard({ post, compact = false, initialLikedPostIds = [], 
       </div>
 
       <div className="mt-4 flex items-center border-t border-[#edf0f5] pt-3">
-        <Button variant="ghost" size="sm" aria-label={isLiked ? "Beğeniyi kaldır" : "Gönderiyi beğen"} aria-pressed={isLiked} onClick={() => void changeLike()} disabled={pendingAction === "like"} className={`h-8 gap-1.5 rounded-lg px-2.5 text-xs ${isLiked ? "text-[#d84f45]" : "text-[#6e7b91]"}`}>
+        <Button variant="ghost" size="sm" title={isAdminPreview ? "Öğrenci önizlemesinde beğeni değiştirilemez" : undefined} aria-label={isLiked ? "Beğeniyi kaldır" : "Gönderiyi beğen"} aria-pressed={isLiked} onClick={() => void changeLike()} disabled={isAdminPreview || pendingAction === "like"} className={`h-8 gap-1.5 rounded-lg px-2.5 text-xs ${isLiked ? "text-[#d84f45]" : "text-[#6e7b91]"}`}>
           {pendingAction === "like" ? <LoaderCircle className="size-4 animate-spin" /> : <Heart className={`size-4 ${isLiked ? "fill-current" : ""}`} />}
           {likeCount}
         </Button>
         <Button variant="ghost" size="sm" aria-label={replyOpen ? "Yanıtları kapat" : "Yanıtları aç"} aria-expanded={replyOpen} onClick={toggleReplies} className="h-8 gap-1.5 rounded-lg px-2.5 text-xs text-[#6e7b91]"><MessageCircle className="size-4" />{replyCount}</Button>
         <Button variant="ghost" size="sm" onClick={() => void share()} className="hidden h-8 gap-1.5 rounded-lg px-2.5 text-xs text-[#6e7b91] sm:flex"><Send className="size-4" />Paylaş</Button>
-        {!post.canManage && <div className="ml-auto"><ReportButton subjectType="POST" subjectId={post.id} subjectLabel={displayPost.content.slice(0, 80)} /></div>}
-        <Button variant="ghost" size="icon" aria-pressed={isSaved} onClick={() => void save()} disabled={pendingAction === "save"} className={`size-8 rounded-lg ${isSaved ? "text-[#2457d6]" : "text-[#6e7b91]"}`}>
+        {!isAdminPreview && !post.canManage && <div className="ml-auto"><ReportButton subjectType="POST" subjectId={post.id} subjectLabel={displayPost.content.slice(0, 80)} /></div>}
+        <Button variant="ghost" size="icon" title={isAdminPreview ? "Öğrenci önizlemesinde kayıt değiştirilemez" : undefined} aria-pressed={isSaved} onClick={() => void save()} disabled={isAdminPreview || pendingAction === "save"} className={`size-8 rounded-lg ${isSaved ? "text-[#2457d6]" : "text-[#6e7b91]"}`}>
           {pendingAction === "save" ? <LoaderCircle className="size-4 animate-spin" /> : <Bookmark className={`size-4 ${isSaved ? "fill-current" : ""}`} />}
           <span className="sr-only">{isSaved ? "Kaydedilenlerden çıkar" : "Kaydet"}</span>
         </Button>
@@ -304,11 +309,11 @@ export function FeedPostCard({ post, compact = false, initialLikedPostIds = [], 
       {replyOpen && (
         <div className="mt-3 space-y-2 rounded-xl bg-[#f5f7fb] p-2">
           {repliesLoading && <div className="flex items-center justify-center gap-2 py-4 text-[10px] font-bold text-[#7b879c]"><LoaderCircle className="size-3.5 animate-spin" />Yanıtlar yükleniyor</div>}
-          {!repliesLoading && replies.map((item) => { const replyAuthorHref = item.authorId ? (item.canManage ? "/profil" : `/ogrenciler/${encodeURIComponent(item.authorId)}`) : null; return <div key={item.id} className="flex gap-2 rounded-lg bg-white p-2.5"><Avatar className="size-7">{item.image && <AvatarImage src={item.image} alt="" />}<AvatarFallback className="bg-[#e8efff] text-[9px] font-bold text-[#2457d6]">{item.author.split(" ").slice(0, 2).map((part) => part[0]).join("")}</AvatarFallback></Avatar><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-2"><p className="text-[11px] font-extrabold text-[#33405a]">{replyAuthorHref ? <Link href={replyAuthorHref} className="hover:text-[#2457d6] hover:underline">{item.author}</Link> : item.author} <span className="font-semibold text-[#9aa5b7]">· {item.department}</span></p><div className="flex shrink-0 items-center">{!item.canManage && <ReportButton subjectType="REPLY" subjectId={item.id} subjectLabel={item.content.slice(0, 80)} />}{item.canManage && <><Button type="button" variant="ghost" size="icon-sm" disabled={pendingAction === "manage"} onClick={() => setEditingReply({ id: item.id, content: item.content })} className="size-7 text-[#63708a]"><Pencil className="size-3.5" /><span className="sr-only">Yanıtı düzenle</span></Button><Button type="button" variant="ghost" size="icon-sm" disabled={pendingAction === "manage"} onClick={() => void deleteReply(item.id)} className="size-7 text-[#a34d45]"><Trash2 className="size-3.5" /><span className="sr-only">Yanıtı kaldır</span></Button></>}</div></div><p className="mt-1 text-[12px] font-medium leading-5 text-[#536078]">{item.content}</p></div></div>; })}
+          {!repliesLoading && replies.map((item) => { const replyAuthorHref = item.authorId ? (item.canManage ? "/profil" : `/ogrenciler/${encodeURIComponent(item.authorId)}`) : null; return <div key={item.id} className="flex gap-2 rounded-lg bg-white p-2.5"><Avatar className="size-7">{item.image && <AvatarImage src={item.image} alt="" />}<AvatarFallback className="bg-[#e8efff] text-[9px] font-bold text-[#2457d6]">{item.author.split(" ").slice(0, 2).map((part) => part[0]).join("")}</AvatarFallback></Avatar><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-2"><p className="text-[11px] font-extrabold text-[#33405a]">{replyAuthorHref ? <Link href={replyAuthorHref} className="hover:text-[#2457d6] hover:underline">{item.author}</Link> : item.author} <span className="font-semibold text-[#9aa5b7]">· {item.department}</span></p><div className="flex shrink-0 items-center">{!isAdminPreview && !item.canManage && <ReportButton subjectType="REPLY" subjectId={item.id} subjectLabel={item.content.slice(0, 80)} />}{!isAdminPreview && item.canManage && <><Button type="button" variant="ghost" size="icon-sm" disabled={pendingAction === "manage"} onClick={() => setEditingReply({ id: item.id, content: item.content })} className="size-7 text-[#63708a]"><Pencil className="size-3.5" /><span className="sr-only">Yanıtı düzenle</span></Button><Button type="button" variant="ghost" size="icon-sm" disabled={pendingAction === "manage"} onClick={() => void deleteReply(item.id)} className="size-7 text-[#a34d45]"><Trash2 className="size-3.5" /><span className="sr-only">Yanıtı kaldır</span></Button></>}</div></div><p className="mt-1 text-[12px] font-medium leading-5 text-[#536078]">{item.content}</p></div></div>; })}
           {!repliesLoading && repliesLoaded && replies.length === 0 && <p className="py-3 text-center text-[10px] font-semibold text-[#8a95a7]">Henüz yanıt yok. İlk yanıtı sen yazabilirsin.</p>}
           <div className="flex gap-2 border-t border-[#e5eaf2] pt-2">
-            <input value={reply} onChange={(event) => setReply(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void sendReply(); }} className="min-w-0 flex-1 bg-transparent px-2 text-xs outline-none placeholder:text-[#929cad]" placeholder="Yanıtını yaz…" aria-label="Yanıt" />
-            <Button size="sm" onClick={() => void sendReply()} disabled={!reply.trim() || pendingAction === "reply"} className="h-8 rounded-lg px-3 text-xs">{pendingAction === "reply" ? <LoaderCircle className="size-3.5 animate-spin" /> : "Gönder"}</Button>
+            <input value={reply} disabled={isAdminPreview} onChange={(event) => setReply(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void sendReply(); }} className="min-w-0 flex-1 bg-transparent px-2 text-xs outline-none placeholder:text-[#929cad] disabled:cursor-not-allowed" placeholder={isAdminPreview ? "Önizlemede yanıt gönderilemez" : "Yanıtını yaz…"} aria-label="Yanıt" />
+            <Button size="sm" title={isAdminPreview ? "Öğrenci önizlemesi salt okunurdur" : undefined} onClick={() => void sendReply()} disabled={isAdminPreview || !reply.trim() || pendingAction === "reply"} className="h-8 rounded-lg px-3 text-xs">{pendingAction === "reply" ? <LoaderCircle className="size-3.5 animate-spin" /> : isAdminPreview ? "Salt okunur" : "Gönder"}</Button>
           </div>
         </div>
       )}

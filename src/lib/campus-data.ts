@@ -16,7 +16,7 @@ import {
   type ScheduleEntry,
 } from "@/lib/mock-data";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
-import { getCurrentViewer } from "@/lib/viewer";
+import { getCampusExperienceViewer } from "@/lib/viewer";
 
 type Accent = "blue" | "mint" | "saffron" | "coral" | "violet";
 
@@ -81,7 +81,7 @@ export async function getFeedPageData(options: { cursor?: string; limit?: number
   savedPostIds: string[];
   nextCursor: string | null;
 }> {
-  const viewer = await getCurrentViewer();
+  const viewer = await getCampusExperienceViewer();
   if (viewer?.id === "demo-student" || (viewer && !hasDatabaseConfig())) {
     const state = await getDemoState();
     return {
@@ -154,7 +154,7 @@ export async function getEventsPageData(): Promise<{
   events: CampusEvent[];
   rsvpIds: string[];
 }> {
-  const viewer = await getCurrentViewer();
+  const viewer = await getCampusExperienceViewer();
   if (viewer?.id === "demo-student" || (viewer && !hasDatabaseConfig())) {
     const state = await getDemoState();
     return { events: campusEvents, rsvpIds: state.eventRsvpIds };
@@ -225,7 +225,7 @@ export async function getCommunitiesPageData(options: { cursor?: string; limit?:
   joinedIds: string[];
   nextCursor: string | null;
 }> {
-  const viewer = await getCurrentViewer();
+  const viewer = await getCampusExperienceViewer();
   if (viewer?.id === "demo-student" || (viewer && !hasDatabaseConfig())) {
     const state = await getDemoState();
     return { communities, joinedIds: state.communityIds, nextCursor: null };
@@ -290,7 +290,7 @@ export async function getResourcesPageData(options: { cursor?: string; limit?: n
   savedIds: string[];
   nextCursor: string | null;
 }> {
-  const viewer = await getCurrentViewer();
+  const viewer = await getCampusExperienceViewer();
   if (viewer?.id === "demo-student" || (viewer && !hasDatabaseConfig())) {
     const state = await getDemoState();
     return { resources: state.resources.length ? state.resources : resourceItems, savedIds: state.resourceBookmarkIds, nextCursor: null };
@@ -348,7 +348,7 @@ export async function getCampusStarterPresence(): Promise<{
   hasCommunities: boolean;
   hasResources: boolean;
 }> {
-  const viewer = await getCurrentViewer();
+  const viewer = await getCampusExperienceViewer();
   if (viewer?.id === "demo-student" || (viewer && !hasDatabaseConfig())) {
     const state = await getDemoState();
     return {
@@ -377,7 +377,7 @@ export async function getCampusStarterPresence(): Promise<{
 }
 
 export async function getScheduleEntries(): Promise<ScheduleEntry[]> {
-  const viewer = await getCurrentViewer();
+  const viewer = await getCampusExperienceViewer();
   if (viewer?.id === "demo-student" || (viewer && !hasDatabaseConfig())) return scheduleEntries;
   if (!viewer?.onboardingCompleted) return [];
 
@@ -414,7 +414,7 @@ export interface CampusSearchData {
 }
 
 export async function getCampusSearchData(): Promise<CampusSearchData> {
-  const viewer = await getCurrentViewer();
+  const viewer = await getCampusExperienceViewer();
   if (!viewer?.university || !viewer.onboardingCompleted || !hasDatabaseConfig() || viewer.id === "demo-student") {
     if (viewer?.id === "demo-student") {
       return {
@@ -504,7 +504,7 @@ export async function getNotificationData(): Promise<{
   items: CampusNotification[];
   unreadCount: number;
 }> {
-  const viewer = await getCurrentViewer();
+  const viewer = await getCampusExperienceViewer();
   if (!viewer?.university || !viewer.onboardingCompleted || !hasDatabaseConfig() || viewer.id === "demo-student") {
     return { items: [], unreadCount: 0 };
   }
@@ -548,7 +548,7 @@ export async function getProfileStats(): Promise<{
   downloadCount: number;
   postCount: number;
 }> {
-  const viewer = await getCurrentViewer();
+  const viewer = await getCampusExperienceViewer();
   if (!viewer?.university || !viewer.onboardingCompleted || !hasDatabaseConfig() || viewer.id === "demo-student") {
     return viewer?.id === "demo-student"
       ? { resourceCount: 12, communityCount: 5, downloadCount: 248, postCount: 8 }
@@ -584,7 +584,7 @@ export interface BlockedCampusUser {
 }
 
 export async function getBlockedUsers(): Promise<BlockedCampusUser[]> {
-  const viewer = await getCurrentViewer();
+  const viewer = await getCampusExperienceViewer();
   if (!viewer?.university || !viewer.onboardingCompleted || !hasDatabaseConfig() || viewer.id === "demo-student") {
     return [];
   }

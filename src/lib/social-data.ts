@@ -12,7 +12,7 @@ import type {
   MessageHub,
   SocialPerson,
 } from "@/lib/social-types";
-import { getCurrentViewer } from "@/lib/viewer";
+import { getCampusExperienceViewer } from "@/lib/viewer";
 import type { Viewer } from "@/lib/mock-data";
 
 const personSelect = {
@@ -69,7 +69,7 @@ function sortByUpdated(items: ConnectionItem[]): ConnectionItem[] {
 }
 
 export async function getConnectionHub(): Promise<ConnectionHub> {
-  const viewer = await getCurrentViewer();
+  const viewer = await getCampusExperienceViewer();
   if (!viewer?.university || !viewer.onboardingCompleted) return { accepted: [], incoming: [], outgoing: [] };
 
   if (!hasDatabaseConfig() || viewer.id === "demo-student") {
@@ -167,7 +167,7 @@ function demoConversationSummary(
 }
 
 export async function getMessageHub(selectedConversationId?: string): Promise<MessageHub> {
-  const viewer = await getCurrentViewer();
+  const viewer = await getCampusExperienceViewer();
   if (!viewer?.university || !viewer.onboardingCompleted) {
     return { conversations: [], activeConversation: null, messages: [], viewerId: "" };
   }
@@ -285,7 +285,7 @@ export async function getMessageHub(selectedConversationId?: string): Promise<Me
 }
 
 export async function getUnreadMessageCount(viewerOverride?: Viewer): Promise<number> {
-  const viewer = viewerOverride || await getCurrentViewer();
+  const viewer = viewerOverride || await getCampusExperienceViewer();
   if (!viewer?.university || !viewer.onboardingCompleted) return 0;
   if (!hasDatabaseConfig() || viewer.id === "demo-student") {
     if (viewer.id !== "demo-student") return 0;

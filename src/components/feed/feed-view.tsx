@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Hash, ImagePlus, Link2, LoaderCircle, MessageCircle, Send, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { FeedPostCard } from "@/components/dashboard/feed-post-card";
+import { useAdminPreview } from "@/components/admin-preview/admin-preview-context";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -34,10 +35,11 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const { upload, isUploading } = useResourceUpload();
+  const isAdminPreview = useAdminPreview();
 
   useEffect(() => {
-    if (initialCompose) textareaRef.current?.focus();
-  }, [initialCompose]);
+    if (initialCompose && !isAdminPreview) textareaRef.current?.focus();
+  }, [initialCompose, isAdminPreview]);
 
   const trendingTags = useMemo(() => {
     const counts = new Map<string, number>();
@@ -53,6 +55,7 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
   );
 
   const publish = async () => {
+    if (isAdminPreview) return;
     const trimmed = content.trim();
     if (trimmed.length < 3) {
       toast.error("Paylaşımın biraz daha açıklayıcı olmalı.");
@@ -158,16 +161,17 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
               ref={textareaRef}
               value={content}
               onChange={(event) => setContent(event.target.value)}
-              placeholder="Kampüsle ne paylaşmak istersin?"
+              placeholder={isAdminPreview ? "Öğrencilerin paylaşım alanı burada görünür." : "Kampüsle ne paylaşmak istersin?"}
+              disabled={isAdminPreview}
               className="min-h-20 resize-none rounded-xl border-0 bg-[#f4f6fa] px-4 py-3 text-[13px] shadow-none focus-visible:ring-1"
             />
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5 pl-0 sm:pl-[52px]">
             {[{ value: "UPDATE", label: "Paylaşım" }, { value: "QUESTION", label: "Soru" }, { value: "RESOURCE", label: "Kaynak önerisi" }].map((option) => (
-              <button key={option.value} type="button" onClick={() => setPostType(option.value as typeof postType)} className={`rounded-lg px-2.5 py-1 text-[9px] font-extrabold transition-colors ${postType === option.value ? "bg-[#13213c] text-white" : "bg-[#f1f4f8] text-[#63708a] hover:bg-[#e7ebf2]"}`}>{option.label}</button>
+              <button key={option.value} type="button" disabled={isAdminPreview} onClick={() => setPostType(option.value as typeof postType)} className={`rounded-lg px-2.5 py-1 text-[9px] font-extrabold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${postType === option.value ? "bg-[#13213c] text-white" : "bg-[#f1f4f8] text-[#63708a] hover:bg-[#e7ebf2]"}`}>{option.label}</button>
             ))}
           </div>
-          <label className="mt-2 flex items-center gap-2 pl-0 text-[#7b879c] sm:pl-[52px]"><Hash className="size-3.5" /><span className="sr-only">Etiketler</span><input value={tagText} onChange={(event) => setTagText(event.target.value)} maxLength={180} placeholder="Etiketler: staj, bil-312" className="min-w-0 flex-1 bg-transparent text-[10px] font-semibold outline-none placeholder:text-[#9aa5b7]" /></label>
+          <label className="mt-2 flex items-center gap-2 pl-0 text-[#7b879c] sm:pl-[52px]"><Hash className="size-3.5" /><span className="sr-only">Etiketler</span><input value={tagText} disabled={isAdminPreview} onChange={(event) => setTagText(event.target.value)} maxLength={180} placeholder={isAdminPreview ? "Salt okunur öğrenci önizlemesi" : "Etiketler: staj, bil-312"} className="min-w-0 flex-1 bg-transparent text-[10px] font-semibold outline-none placeholder:text-[#9aa5b7] disabled:cursor-not-allowed" /></label>
           {imageFile && (
             <div className="mt-3 flex items-center justify-between rounded-xl bg-[#eef5ff] px-3 py-2 text-[11px] font-bold text-[#33405a]">
               <span className="truncate">{imageFile.name}</span>
@@ -175,10 +179,10 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
             </div>
           )}
           <div className="mt-3 flex items-center gap-1 border-t border-[#edf0f5] pt-3">
-            <Button type="button" variant="ghost" size="sm" onClick={() => imageInputRef.current?.click()} className="h-8 gap-1.5 rounded-lg text-[11px] text-[#63708a]"><ImagePlus className="size-4 text-[#2d8a62]" />Görsel</Button>
+            <Button type="button" variant="ghost" size="sm" disabled={isAdminPreview} onClick={() => imageInputRef.current?.click()} className="h-8 gap-1.5 rounded-lg text-[11px] text-[#63708a]"><ImagePlus className="size-4 text-[#2d8a62]" />Görsel</Button>
             <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(event) => setImageFile(event.target.files?.[0] || null)} />
-            <Button type="button" variant="ghost" size="sm" onClick={insertLink} className="h-8 gap-1.5 rounded-lg text-[11px] text-[#63708a]"><Link2 className="size-4 text-[#2457d6]" />Bağlantı</Button>
-            <Button size="sm" onClick={() => void publish()} disabled={!content.trim() || isPublishing || isUploading} className="ml-auto h-8 gap-1.5 rounded-lg px-3 text-[11px] font-extrabold"><Send className="size-3.5" />{isPublishing || isUploading ? "Paylaşılıyor…" : "Paylaş"}</Button>
+            <Button type="button" variant="ghost" size="sm" disabled={isAdminPreview} onClick={insertLink} className="h-8 gap-1.5 rounded-lg text-[11px] text-[#63708a]"><Link2 className="size-4 text-[#2457d6]" />Bağlantı</Button>
+            <Button size="sm" title={isAdminPreview ? "Öğrenci önizlemesi salt okunurdur" : undefined} onClick={() => void publish()} disabled={isAdminPreview || !content.trim() || isPublishing || isUploading} className="ml-auto h-8 gap-1.5 rounded-lg px-3 text-[11px] font-extrabold"><Send className="size-3.5" />{isAdminPreview ? "Salt okunur" : isPublishing || isUploading ? "Paylaşılıyor…" : "Paylaş"}</Button>
           </div>
         </section>
 
@@ -201,7 +205,7 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
             {isLoadingMore ? "Yükleniyor…" : "Daha fazla gönderi yükle"}
           </Button>
         )}
-        {shownPosts.length === 0 && <section className="rounded-[22px] border border-dashed border-[#cfd7e4] bg-white/60 px-6 py-14 text-center"><Sparkles className="mx-auto size-8 text-[#9aa5b7]" /><h2 className="mt-3 font-heading text-lg font-bold text-[#33405a]">{scopeFilter === "GLOBAL" ? "Henüz kampüsler arası paylaşım yok" : "Kampüs akışı henüz boş"}</h2><p className="mx-auto mt-2 max-w-sm text-xs font-medium leading-5 text-[#7b879c]">{scopeFilter === "GLOBAL" ? "Kariyer, staj ve ortak rehberler yayınlandığında burada görünür." : "Bir soru sorarak, duyuru paylaşarak veya yararlı bir kaynak önererek ilk katkıyı sen yapabilirsin."}</p>{scopeFilter !== "GLOBAL" && <Button type="button" onClick={() => textareaRef.current?.focus()} className="mt-4 rounded-xl text-xs font-extrabold"><MessageCircle className="size-4" />İlk paylaşımı yaz</Button>}</section>}
+        {shownPosts.length === 0 && <section className="rounded-[22px] border border-dashed border-[#cfd7e4] bg-white/60 px-6 py-14 text-center"><Sparkles className="mx-auto size-8 text-[#9aa5b7]" /><h2 className="mt-3 font-heading text-lg font-bold text-[#33405a]">{scopeFilter === "GLOBAL" ? "Henüz kampüsler arası paylaşım yok" : "Kampüs akışı henüz boş"}</h2><p className="mx-auto mt-2 max-w-sm text-xs font-medium leading-5 text-[#7b879c]">{scopeFilter === "GLOBAL" ? "Kariyer, staj ve ortak rehberler yayınlandığında burada görünür." : isAdminPreview ? "Öğrenciler paylaşım yaptığında içerikler burada görünür." : "Bir soru sorarak, duyuru paylaşarak veya yararlı bir kaynak önererek ilk katkıyı sen yapabilirsin."}</p>{scopeFilter !== "GLOBAL" && !isAdminPreview && <Button type="button" onClick={() => textareaRef.current?.focus()} className="mt-4 rounded-xl text-xs font-extrabold"><MessageCircle className="size-4" />İlk paylaşımı yaz</Button>}</section>}
       </div>
 
       <aside className="hidden space-y-4 lg:block">

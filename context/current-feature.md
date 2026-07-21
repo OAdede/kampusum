@@ -100,3 +100,8 @@ Production live; 20-user synthetic pilot and release checks passing
   `/akis`, while students retain their campus-scoped composer and interactions.
   The admin sidebar identity now communicates platform scope instead of implying
   that administrative access is limited to the profile university.
+- 2026-07-21: Added a secure ADMIN-only student-experience preview for any active
+  university. It uses a short-lived HttpOnly campus selection without changing
+  the administrator account or role, renders the complete responsive student
+  navigation and campus data, keeps private conversations isolated, and blocks
+  every student mutation in both the interface and API authorization layer.

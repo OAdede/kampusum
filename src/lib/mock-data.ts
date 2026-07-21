@@ -21,6 +21,10 @@ export interface Viewer {
   suspensionReason?: string | null;
   onboardingCompleted: boolean;
   linkedInConnected: boolean;
+  adminPreview?: {
+    actorId: string;
+    actorName: string;
+  } | null;
   university: {
     id: string;
     name: string;

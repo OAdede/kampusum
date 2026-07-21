@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { LoaderCircle, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useAdminPreview } from "@/components/admin-preview/admin-preview-context";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,7 +13,8 @@ import { Textarea } from "@/components/ui/textarea";
 
 export function CreateCommunityDialog({ initialOpen = false }: { initialOpen?: boolean }) {
   const router = useRouter();
-  const [open, setOpen] = useState(initialOpen);
+  const isAdminPreview = useAdminPreview();
+  const [open, setOpen] = useState(initialOpen && !isAdminPreview);
   const [saving, setSaving] = useState(false);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -43,8 +45,8 @@ export function CreateCommunityDialog({ initialOpen = false }: { initialOpen?: b
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button className="rounded-xl text-xs font-extrabold" />}><Plus className="size-4" />Topluluk kur</DialogTrigger>
+    <Dialog open={open} onOpenChange={(nextOpen) => !isAdminPreview && setOpen(nextOpen)}>
+      <DialogTrigger render={<Button disabled={isAdminPreview} title={isAdminPreview ? "Öğrenci önizlemesi salt okunurdur" : undefined} className="rounded-xl text-xs font-extrabold" />}><Plus className="size-4" />{isAdminPreview ? "Salt okunur" : "Topluluk kur"}</DialogTrigger>
       <DialogContent className="rounded-[24px] sm:max-w-[540px]">
         <form onSubmit={submit}>
           <DialogHeader><DialogTitle className="font-heading text-xl">Yeni topluluk kur</DialogTitle><DialogDescription>Ortak bir ilgi etrafında kampüsündeki öğrencileri bir araya getir.</DialogDescription></DialogHeader>

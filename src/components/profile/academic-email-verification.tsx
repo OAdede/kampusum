@@ -5,6 +5,7 @@ import { CheckCircle2, LoaderCircle, MailCheck, Send } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { useAdminPreview } from "@/components/admin-preview/admin-preview-context";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Viewer } from "@/lib/mock-data";
@@ -19,6 +20,11 @@ export function AcademicEmailVerification({ viewer, deliveryConfigured }: Academ
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const academicallyVerified = viewer.campusMembershipStatus === "ACADEMIC_EMAIL_VERIFIED" && Boolean(viewer.academicEmailVerifiedAt);
+  const isAdminPreview = useAdminPreview();
+
+  if (isAdminPreview) {
+    return <section className="rounded-[24px] border border-[#dfe5ef] bg-white p-5"><div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#eef3fb] text-[#63708a]"><MailCheck className="size-5" /></span><div><p className="text-xs font-extrabold text-[#273550]">Akademik e-posta doğrulaması</p><p className="mt-1 text-[10px] font-semibold leading-5 text-[#7b879c]">Öğrenciler bu alandan .edu.tr adreslerini doğrular. Önizleme herhangi bir e-posta göndermez.</p></div></div></section>;
+  }
 
   const requestVerification = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

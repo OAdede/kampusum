@@ -8,7 +8,7 @@ import {
   type CampusLinksData,
 } from "@/lib/campus-links-core";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
-import { requireCampusViewer } from "@/lib/viewer";
+import { requireCampusExperienceViewer } from "@/lib/viewer";
 
 const MAX_VISIBLE_CAMPUS_LINKS = 12;
 
@@ -20,7 +20,7 @@ function sortCampusLinks(links: CampusLinkItem[]): CampusLinkItem[] {
 }
 
 export async function getCurrentCampusLinks(): Promise<CampusLinksData> {
-  const viewer = await requireCampusViewer();
+  const viewer = await requireCampusExperienceViewer();
 
   if (!viewer) {
     return { universityName: "Kampüsün", links: [] };

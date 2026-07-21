@@ -6,7 +6,7 @@ import { ConnectionActions } from "@/components/connections/connection-actions";
 import { UserSafetyActions } from "@/components/people/user-safety-actions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { getCampusPersonProfile } from "@/lib/campus-people";
-import { getCurrentViewer } from "@/lib/viewer";
+import { getCampusExperienceViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Kampüs profili" };
 
@@ -18,7 +18,7 @@ const roleLabels = {
 
 export default async function PersonProfilePage({ params }: { params: Promise<{ userId: string }> }) {
   const { userId } = await params;
-  const viewer = await getCurrentViewer();
+  const viewer = await getCampusExperienceViewer();
   if (!viewer) return null;
   if (viewer.id === userId) redirect("/profil");
 

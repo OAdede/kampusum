@@ -6,6 +6,7 @@ import { Download, LoaderCircle, LogOut, Pencil, Save, Trash2 } from "lucide-rea
 import { signOut } from "next-auth/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useAdminPreview } from "@/components/admin-preview/admin-preview-context";
 import {
   Dialog,
   DialogContent,
@@ -44,6 +45,11 @@ export function ProfileActions({ linkedInReady, viewer }: ProfileActionsProps) {
     skills: viewer.skills.join(", "),
   });
   const router = useRouter();
+  const isAdminPreview = useAdminPreview();
+
+  if (isAdminPreview) {
+    return <div className="rounded-xl border border-[#cfd9ec] bg-[#f6f8fc] px-4 py-3 text-xs font-bold text-[#536078]">Bu örnek profil yalnızca öğrenci deneyimini göstermek içindir. Profil düzenleme, veri indirme, hesap silme ve çıkış işlemleri kapalıdır.</div>;
+  }
 
   const leave = () => {
     startTransition(() => {

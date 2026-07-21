@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Check, LoaderCircle, Search, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useAdminPreview } from "@/components/admin-preview/admin-preview-context";
 import { Input } from "@/components/ui/input";
 import { usePersistentSet } from "@/hooks/use-persistent-set";
 import type { Community } from "@/lib/mock-data";
@@ -32,12 +33,14 @@ export function CommunitiesView({ communities: initialCommunities, initialJoined
   const [query, setQuery] = useState("");
   const [pendingId, setPendingId] = useState<string | null>(null);
   const { items: joined, toggle } = usePersistentSet("kampusum-communities", joinedIds);
+  const isAdminPreview = useAdminPreview();
   const shown = useMemo(() => {
     const normalized = query.toLocaleLowerCase("tr-TR");
     return communities.filter((community) => `${community.name} ${community.category}`.toLocaleLowerCase("tr-TR").includes(normalized));
   }, [communities, query]);
 
   const changeMembership = async (id: string, name: string) => {
+    if (isAdminPreview) return;
     const isJoined = joined.has(id);
     toggle(id);
     setPendingId(id);
@@ -100,13 +103,13 @@ export function CommunitiesView({ communities: initialCommunities, initialJoined
               <p className="mt-4 min-h-12 text-xs font-medium leading-5 text-[#63708a]">{community.description}</p>
               <div className="mt-5 flex items-center justify-between border-t border-[#edf0f5] pt-4">
                 <span className="flex items-center gap-1.5 text-[10px] font-bold text-[#7b879c]"><UsersRound className="size-3.5" />{community.members.toLocaleString("tr-TR")} üye</span>
-                <div className="flex items-center gap-1">{community.canManage ? <ManageCommunityActions community={community} /> : <ReportButton subjectType="COMMUNITY" subjectId={community.id} subjectLabel={community.name} />}<Button variant={isJoined ? "secondary" : "outline"} size="sm" disabled={pendingId === community.id || community.canManage} onClick={() => void changeMembership(community.id, community.name)} className="h-8 rounded-lg px-3 text-[11px] font-extrabold">{pendingId === community.id ? <LoaderCircle className="size-3.5 animate-spin" /> : isJoined && <Check className="size-3.5" />}{community.canManage ? "Yönetici" : isJoined ? "Katıldın" : "Katıl"}</Button></div>
+                <div className="flex items-center gap-1">{!isAdminPreview && (community.canManage ? <ManageCommunityActions community={community} /> : <ReportButton subjectType="COMMUNITY" subjectId={community.id} subjectLabel={community.name} />)}<Button variant={isJoined ? "secondary" : "outline"} size="sm" title={isAdminPreview ? "Öğrenci önizlemesinde üyelik değiştirilemez" : undefined} disabled={isAdminPreview || pendingId === community.id || community.canManage} onClick={() => void changeMembership(community.id, community.name)} className="h-8 rounded-lg px-3 text-[11px] font-extrabold">{pendingId === community.id ? <LoaderCircle className="size-3.5 animate-spin" /> : isJoined && <Check className="size-3.5" />}{isAdminPreview ? "Önizleme" : community.canManage ? "Yönetici" : isJoined ? "Katıldın" : "Katıl"}</Button></div>
               </div>
             </article>
           );
         })}
       </div>
-      {shown.length === 0 && <div className="rounded-[24px] border border-dashed border-[#cfd7e4] bg-white/60 px-6 py-16 text-center"><UsersRound className="mx-auto size-8 text-[#9aa5b7]" /><p className="mt-3 text-sm font-bold text-[#33405a]">{communities.length === 0 ? "Bu kampüste henüz topluluk kurulmadı" : "Bu aramayla eşleşen topluluk yok."}</p>{communities.length === 0 && <p className="mx-auto mt-2 max-w-sm text-xs font-medium leading-5 text-[#7b879c]">İlk topluluğu kurarak ortak ilgi alanındaki öğrencileri bir araya getirebilirsin.</p>}</div>}
+      {shown.length === 0 && <div className="rounded-[24px] border border-dashed border-[#cfd7e4] bg-white/60 px-6 py-16 text-center"><UsersRound className="mx-auto size-8 text-[#9aa5b7]" /><p className="mt-3 text-sm font-bold text-[#33405a]">{communities.length === 0 ? "Bu kampüste henüz topluluk kurulmadı" : "Bu aramayla eşleşen topluluk yok."}</p>{communities.length === 0 && <p className="mx-auto mt-2 max-w-sm text-xs font-medium leading-5 text-[#7b879c]">{isAdminPreview ? "Öğrenciler topluluk kurduğunda burada görünür." : "İlk topluluğu kurarak ortak ilgi alanındaki öğrencileri bir araya getirebilirsin."}</p>}</div>}
     </div>
   );
 }

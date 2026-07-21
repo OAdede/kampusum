@@ -3,12 +3,12 @@ import { InviteCampusButton } from "@/components/people/invite-campus-button";
 import { PeopleDirectory } from "@/components/people/people-directory";
 import { PageHeader } from "@/components/page-header";
 import { getCampusPeople } from "@/lib/campus-people";
-import { getCurrentViewer } from "@/lib/viewer";
+import { getCampusExperienceViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Öğrenciler" };
 
 export default async function PeoplePage() {
-  const [viewer, people] = await Promise.all([getCurrentViewer(), getCampusPeople()]);
+  const [viewer, people] = await Promise.all([getCampusExperienceViewer(), getCampusPeople()]);
   if (!viewer?.university) return null;
 
   return (

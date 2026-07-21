@@ -26,6 +26,7 @@ import {
 import type { Viewer } from "@/lib/mock-data";
 import type { CampusNotification } from "@/lib/mock-data";
 import type { CampusSearchData } from "@/lib/campus-data";
+import { useAdminPreview } from "@/components/admin-preview/admin-preview-context";
 
 interface TopbarProps {
   viewer: Viewer;
@@ -33,6 +34,7 @@ interface TopbarProps {
   searchData: CampusSearchData;
   notificationData: { items: CampusNotification[]; unreadCount: number };
   unreadMessageCount: number;
+  embedded?: boolean;
 }
 
 function NotificationIcon({ type }: { type: CampusNotification["type"] }) {
@@ -45,12 +47,14 @@ function NotificationIcon({ type }: { type: CampusNotification["type"] }) {
   return <ShieldCheck className="size-4" />;
 }
 
-export function Topbar({ viewer, dateLabel, searchData, notificationData, unreadMessageCount }: TopbarProps) {
+export function Topbar({ viewer, dateLabel, searchData, notificationData, unreadMessageCount, embedded = false }: TopbarProps) {
+  const isAdminPreview = useAdminPreview();
   const [notifications, setNotifications] = useState(notificationData.items);
   const [unreadCount, setUnreadCount] = useState(notificationData.unreadCount);
   const [messageUnreadCount, setMessageUnreadCount] = useState(unreadMessageCount);
 
   useEffect(() => {
+    if (isAdminPreview) return;
     let active = true;
     let timer: number | undefined;
     let failures = 0;
@@ -98,9 +102,10 @@ export function Topbar({ viewer, dateLabel, searchData, notificationData, unread
       window.removeEventListener("kampusum:messages-read", onMessagesRead);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, []);
+  }, [isAdminPreview]);
 
   const markAllRead = async () => {
+    if (isAdminPreview) return;
     if (unreadCount === 0) return;
     const previous = notifications;
     const previousCount = unreadCount;
@@ -120,6 +125,7 @@ export function Topbar({ viewer, dateLabel, searchData, notificationData, unread
   };
 
   const markOneRead = async (id: string) => {
+    if (isAdminPreview) return;
     const target = notifications.find((item) => item.id === id);
     if (!target || target.read) return;
     setNotifications((items) => items.map((item) => item.id === id ? { ...item, read: true } : item));
@@ -139,7 +145,7 @@ export function Topbar({ viewer, dateLabel, searchData, notificationData, unread
   };
 
   return (
-    <header className="sticky top-0 z-40 flex h-[72px] items-center border-b border-[#dfe5ef]/90 bg-[#f5f7fb]/90 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+    <header className={`${embedded ? "relative" : "sticky top-0 z-40"} flex h-[72px] items-center border-b border-[#dfe5ef]/90 bg-[#f5f7fb]/90 px-4 backdrop-blur-xl sm:px-6 lg:px-8`}>
       <div className="flex w-full items-center gap-3">
         <div className="md:hidden">
           <BrandMark compact />

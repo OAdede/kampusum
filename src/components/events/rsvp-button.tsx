@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, LoaderCircle, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useAdminPreview } from "@/components/admin-preview/admin-preview-context";
 import { usePersistentSet } from "@/hooks/use-persistent-set";
 
 interface RsvpButtonProps {
@@ -16,8 +17,10 @@ export function RsvpButton({ eventId, compact = false, initialRsvpIds = [] }: Rs
   const { items, toggle } = usePersistentSet("kampusum-rsvps", initialRsvpIds);
   const [pending, setPending] = useState(false);
   const joined = items.has(eventId);
+  const isAdminPreview = useAdminPreview();
 
   const handleClick = async () => {
+    if (isAdminPreview) return;
     const nextJoined = !joined;
     toggle(eventId);
     setPending(true);
@@ -39,13 +42,14 @@ export function RsvpButton({ eventId, compact = false, initialRsvpIds = [] }: Rs
   return (
     <Button
       onClick={handleClick}
-      disabled={pending}
+      disabled={pending || isAdminPreview}
+      title={isAdminPreview ? "Öğrenci önizlemesinde katılım değiştirilemez" : undefined}
       variant={joined ? "secondary" : "default"}
       size={compact ? "sm" : "default"}
       className={`${compact ? "h-8 rounded-lg px-3 text-[11px]" : "rounded-xl"} gap-1.5 font-extrabold`}
     >
       {pending ? <LoaderCircle className="size-3.5 animate-spin" /> : joined ? <Check className="size-3.5" /> : <Plus className="size-3.5" />}
-      {joined ? "Katılıyorum" : "Programa ekle"}
+      {isAdminPreview ? "Önizleme" : joined ? "Katılıyorum" : "Programa ekle"}
     </Button>
   );
 }
