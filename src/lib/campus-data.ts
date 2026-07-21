@@ -363,7 +363,7 @@ export async function getCampusStarterPresence(): Promise<{
   const prisma = getPrisma();
   const [communityCount, resourceCount] = await Promise.all([
     prisma.community.count({
-      where: { status: "ACTIVE", ...visibleContentScopeWhere(viewer.university.id) },
+      where: { status: "ACTIVE", universityId: viewer.university.id },
     }),
     prisma.resource.count({
       where: { universityId: viewer.university.id, status: "ACTIVE" },
