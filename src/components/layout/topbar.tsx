@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, CalendarDays, Heart, Inbox, Menu, MessageCircle, ShieldCheck, UserCheck, UserPlus } from "lucide-react";
+import { Bell, CalendarDays, Compass, Heart, Inbox, Menu, MessageCircle, ShieldCheck, UserCheck, UserPlus } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { CommandSearch } from "@/components/layout/command-search";
 import { Button } from "@/components/ui/button";
@@ -100,8 +100,8 @@ export function Topbar({ viewer, dateLabel, searchData, notificationData, unread
     };
   }, []);
 
-  const markAllRead = async (open: boolean) => {
-    if (!open || unreadCount === 0) return;
+  const markAllRead = async () => {
+    if (unreadCount === 0) return;
     const previous = notifications;
     const previousCount = unreadCount;
     setNotifications((items) => items.map((item) => ({ ...item, read: true })));
@@ -116,6 +116,25 @@ export function Topbar({ viewer, dateLabel, searchData, notificationData, unread
     } catch {
       setNotifications(previous);
       setUnreadCount(previousCount);
+    }
+  };
+
+  const markOneRead = async (id: string) => {
+    const target = notifications.find((item) => item.id === id);
+    if (!target || target.read) return;
+    setNotifications((items) => items.map((item) => item.id === id ? { ...item, read: true } : item));
+    setUnreadCount((count) => Math.max(0, count - 1));
+    try {
+      const response = await fetch("/api/notifications/read", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ all: false, ids: [id] }),
+        keepalive: true,
+      });
+      if (!response.ok) throw new Error("Bildirim güncellenemedi.");
+    } catch {
+      setNotifications((items) => items.map((item) => item.id === id ? target : item));
+      setUnreadCount((count) => count + 1);
     }
   };
 
@@ -134,15 +153,27 @@ export function Topbar({ viewer, dateLabel, searchData, notificationData, unread
         </div>
 
         <div className="ml-auto flex items-center gap-2 sm:ml-0">
-          <CommandSearch data={searchData} />
+          {viewer.systemRole === "ADMIN" ? (
+            <Button
+              nativeButton={false}
+              render={<Link href="/akis" />}
+              variant="outline"
+              className="hidden rounded-xl border-[#dfe5ef] bg-white text-xs font-extrabold text-[#33405a] shadow-none sm:inline-flex"
+            >
+              <Compass className="size-4 text-[#2457d6]" />
+              Kampüs akışları
+            </Button>
+          ) : (
+            <CommandSearch data={searchData} />
+          )}
 
-          <Button nativeButton={false} render={<Link href="/mesajlar" />} variant="outline" size="icon" className="relative size-10 rounded-xl border-[#dfe5ef] bg-white shadow-none">
+          {viewer.systemRole !== "ADMIN" && <Button nativeButton={false} render={<Link href="/mesajlar" />} variant="outline" size="icon" className="relative size-10 rounded-xl border-[#dfe5ef] bg-white shadow-none">
             <MessageCircle className="size-4" />
             {messageUnreadCount > 0 && <span className="absolute -right-1 -top-1 grid min-w-4 place-items-center rounded-full bg-[#f26b5b] px-1 text-[9px] font-extrabold leading-4 text-white ring-2 ring-[#f5f7fb]">{Math.min(messageUnreadCount, 99)}</span>}
             <span className="sr-only">Mesajları aç</span>
-          </Button>
+          </Button>}
 
-          <DropdownMenu onOpenChange={(open) => void markAllRead(open)}>
+          <DropdownMenu>
             <DropdownMenuTrigger
               render={
                 <Button variant="outline" size="icon" className="relative size-10 rounded-xl border-[#dfe5ef] bg-white shadow-none" />
@@ -156,15 +187,20 @@ export function Topbar({ viewer, dateLabel, searchData, notificationData, unread
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="flex items-center justify-between px-2 py-2">
                   <span>Bildirimler</span>
-                  <span className="font-mono text-[11px] font-normal text-muted-foreground">
-                    {unreadCount > 0 ? `${unreadCount} yeni` : "Tümü okundu"}
-                  </span>
+                  {unreadCount > 0 ? (
+                    <button type="button" onClick={() => void markAllRead()} className="rounded-md px-2 py-1 font-mono text-[10px] font-bold text-[#2457d6] hover:bg-[#edf3ff] focus-visible:outline-2 focus-visible:outline-[#2457d6]">
+                      {unreadCount} yeni · tümünü oku
+                    </button>
+                  ) : (
+                    <span className="font-mono text-[11px] font-normal text-muted-foreground">Tümü okundu</span>
+                  )}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {notifications.map((item) => (
                   <DropdownMenuItem
                     key={item.id}
                     render={<Link href={item.href || "/dashboard"} />}
+                    onClick={() => void markOneRead(item.id)}
                     className={`cursor-pointer items-start gap-3 rounded-xl py-3 ${item.read ? "opacity-70" : "bg-[#f4f7ff]"}`}
                   >
                     <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-[#e8efff] text-[#2457d6]">
@@ -193,20 +229,25 @@ export function Topbar({ viewer, dateLabel, searchData, notificationData, unread
             </SheetTrigger>
             <SheetContent side="right" className="w-[300px] p-6">
               <SheetHeader className="text-left">
-                <SheetTitle>Bugünün özeti</SheetTitle>
-                <SheetDescription>{viewer.university?.name || "Kampüsüm"} · {viewer.department}</SheetDescription>
+                <SheetTitle>{viewer.systemRole === "ADMIN" ? "Yönetim kısayolları" : "Bugünün özeti"}</SheetTitle>
+                <SheetDescription>{viewer.systemRole === "ADMIN" ? "Tüm kampüsleri güvenli biçimde yönet." : `${viewer.university?.name || "Kampüsüm"} · ${viewer.department}`}</SheetDescription>
               </SheetHeader>
               <div className="mt-6 rounded-2xl bg-[#13213c] p-4 text-white">
-                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/45">Kampüs alanın</p>
-                <p className="mt-2 font-heading text-lg font-bold">{viewer.university?.name || "Kampüsüm"}</p>
-                <p className="mt-1 text-sm text-white/60">{viewer.department}</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/45">{viewer.systemRole === "ADMIN" ? "Platform rolün" : "Kampüs alanın"}</p>
+                <p className="mt-2 font-heading text-lg font-bold">{viewer.systemRole === "ADMIN" ? "Platform yöneticisi" : viewer.university?.name || "Kampüsüm"}</p>
+                <p className="mt-1 text-sm text-white/60">{viewer.systemRole === "ADMIN" ? "Tüm Kampüsler" : viewer.department}</p>
               </div>
               <nav className="mt-4 grid gap-2" aria-label="Hızlı bağlantılar">
-                <Link href="/ogrenciler" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Öğrencileri keşfet</Link>
-                <Link href="/baglantilar" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Bağlantılarım</Link>
-                <Link href="/mesajlar" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Mesajlarım</Link>
-                <Link href="/etkinlikler" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Etkinlikleri keşfet</Link>
-                <Link href="/kaynaklar" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Ders kaynaklarını aç</Link>
+                {viewer.systemRole === "ADMIN" ? <>
+                  <Link href="/yonetim/moderasyon" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Yönetim merkezini aç</Link>
+                  <Link href="/akis" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Kampüs akışlarını incele</Link>
+                </> : <>
+                  <Link href="/ogrenciler" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Öğrencileri keşfet</Link>
+                  <Link href="/baglantilar" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Bağlantılarım</Link>
+                  <Link href="/mesajlar" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Mesajlarım</Link>
+                  <Link href="/etkinlikler" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Etkinlikleri keşfet</Link>
+                  <Link href="/kaynaklar" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Ders kaynaklarını aç</Link>
+                </>}
                 <Link href="/profil" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Profilime git</Link>
               </nav>
             </SheetContent>

@@ -1,4 +1,5 @@
 import { noStoreJson, parseJsonBody, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
+import { recordAdminAuditEvent } from "@/lib/admin-audit";
 import { requireCampusModeratorViewer } from "@/lib/access-control";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -203,6 +204,18 @@ export async function PATCH(request: Request) {
           action: moderationAction,
           notes: parsed.data.notes || null,
         },
+      });
+      await recordAdminAuditEvent(tx, {
+        action: "MODERATION_ACTION",
+        actorId: viewer.id,
+        actorLabel: viewer.name,
+        title: parsed.data.action === "DISMISS" ? "Bildirimi ihlal yok diyerek kapattı" : "Moderasyon kararı uyguladı",
+        detail: `${report.subjectType} · ${moderationAction}`,
+        subjectType: report.subjectType,
+        subjectId: report.subjectId,
+        subjectLabel: report.subjectType,
+        universityId: reportUniversityId,
+        metadata: { reportId: report.id, action: moderationAction },
       });
 
       const recipients = new Set([report.reporterId, ownerId].filter((id): id is string => Boolean(id && id !== viewer.id)));

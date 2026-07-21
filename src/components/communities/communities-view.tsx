@@ -92,7 +92,7 @@ export function CommunitiesView({ communities: initialCommunities, initialJoined
         {shown.map((community) => {
           const isJoined = joined.has(community.id);
           return (
-            <article key={community.id} className="rounded-[24px] border border-[#dfe5ef] bg-white p-5 shadow-[0_12px_38px_rgba(38,55,88,.045)]">
+            <article id={`community-${community.id}`} key={community.id} className="scroll-mt-24 rounded-[24px] border border-[#dfe5ef] bg-white p-5 shadow-[0_12px_38px_rgba(38,55,88,.045)] target:ring-2 target:ring-[#2457d6]">
               <div className="flex items-start gap-4">
                 <div className={`grid size-14 shrink-0 place-items-center rounded-2xl font-heading text-sm font-extrabold ${accentClasses[community.accent]}`}>{community.initials}</div>
                 <div className="min-w-0 flex-1"><p className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#7b879c]">{community.category}</p><h2 className="mt-1 text-balance font-heading text-[16px] font-bold leading-5 tracking-[-0.025em] text-[#13213c]">{community.name}</h2></div>

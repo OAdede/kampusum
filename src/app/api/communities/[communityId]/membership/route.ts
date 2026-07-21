@@ -1,4 +1,4 @@
-import { noStoreJson, rateLimitedJson } from "@/lib/api";
+import { noStoreJson, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
 import { updateDemoState } from "@/lib/demo-store";
 import { communities } from "@/lib/mock-data";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
@@ -53,10 +53,14 @@ async function changeMembership(communityIdValue: string, joined: boolean) {
   }
 }
 
-export async function PUT(_request: Request, { params }: { params: Promise<{ communityId: string }> }) {
+export async function PUT(request: Request, { params }: { params: Promise<{ communityId: string }> }) {
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   return changeMembership((await params).communityId, true);
 }
 
-export async function DELETE(_request: Request, { params }: { params: Promise<{ communityId: string }> }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ communityId: string }> }) {
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   return changeMembership((await params).communityId, false);
 }

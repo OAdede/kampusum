@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, ContactRound, Home, MessageCircle, ShieldCheck, UserRound } from "lucide-react";
+import { CalendarDays, Compass, ContactRound, Home, MessageCircle, ShieldCheck, UserRound } from "lucide-react";
 import type { Viewer } from "@/lib/mock-data";
 
 const items = [
@@ -20,6 +20,14 @@ export function getMobileNavItems(systemRole: Viewer["systemRole"]) {
     icon: ShieldCheck,
     management: true,
   };
+  if (systemRole === "ADMIN") {
+    return [
+      { ...managementItem, label: "Yönetim" },
+      { href: "/akis", label: "Akışlar", icon: Compass, management: false },
+      { ...items[4], management: false },
+    ];
+  }
+
   const visibleItems = systemRole === "STUDENT"
     ? items.map((item) => ({ ...item, management: false }))
     : [
@@ -36,7 +44,7 @@ export function MobileNav({ systemRole }: { systemRole: Viewer["systemRole"] }) 
   const visibleItems = getMobileNavItems(systemRole);
 
   return (
-    <nav className="fixed inset-x-3 bottom-3 z-50 grid grid-cols-5 rounded-2xl border border-white/10 bg-[#13213c]/95 px-1.5 py-1.5 shadow-2xl backdrop-blur md:hidden" aria-label="Mobil gezinme">
+    <nav className={`fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 grid ${visibleItems.length === 3 ? "grid-cols-3" : "grid-cols-5"} rounded-2xl border border-white/10 bg-[#13213c]/95 px-1.5 py-1.5 shadow-2xl backdrop-blur md:hidden`} aria-label="Mobil gezinme">
       {visibleItems.map((item) => {
         const active = item.management
           ? pathname.startsWith("/yonetim")

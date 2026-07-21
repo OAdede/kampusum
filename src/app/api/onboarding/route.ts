@@ -1,4 +1,5 @@
 import { findUniversityByExternalId } from "@/data/universities";
+import { recordAdminAuditEvent } from "@/lib/admin-audit";
 import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/policies";
@@ -31,6 +32,10 @@ export async function POST(request: Request) {
 
   try {
     const result = await getPrisma().$transaction(async (tx) => {
+      const existingUser = await tx.user.findUnique({
+        where: { id: viewer.id },
+        select: { onboardingCompletedAt: true },
+      });
       const campus = await tx.university.upsert({
         where: { externalId: university.externalId },
         create: university,
@@ -113,6 +118,21 @@ export async function POST(request: Request) {
       ]);
 
       await bootstrapUniversity(tx, campus);
+
+      if (!existingUser?.onboardingCompletedAt) {
+        await recordAdminAuditEvent(tx, {
+          action: "USER_REGISTERED",
+          actorId: viewer.id,
+          actorLabel: viewer.name,
+          title: "Kampüsüm'e kayıt oldu",
+          detail: "Yeni kullanıcı kampüs profilini tamamladı.",
+          subjectType: "USER",
+          subjectId: viewer.id,
+          subjectLabel: viewer.name,
+          universityId: campus.id,
+          occurredAt: now,
+        });
+      }
 
       return campus;
     });

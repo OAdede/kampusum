@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowRight, Clock3, MapPin, Navigation, Sparkles } from "lucide-react";
 import { CampusRoute } from "@/components/dashboard/campus-route";
 import { CampusStarter } from "@/components/dashboard/campus-starter";
@@ -10,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { getCampusStarterPresence, getEventsPageData, getFeedPageData, getScheduleEntries } from "@/lib/campus-data";
 import { getCurrentCampusLinks } from "@/lib/campus-links";
 import { selectFeaturedEvent } from "@/lib/featured-event";
+import { getCurrentViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Bugün" };
 
@@ -18,6 +20,9 @@ export default async function DashboardPage({
 }: {
   searchParams: Promise<{ yeni?: string | string[] }>;
 }) {
+  const viewer = await getCurrentViewer();
+  if (viewer?.systemRole === "ADMIN") redirect("/yonetim/moderasyon");
+
   const params = await searchParams;
   const [feed, eventData, schedule, starterPresence, campusLinks] = await Promise.all([
     getFeedPageData(),

@@ -1,5 +1,5 @@
-import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
-import { requestAccountDeletion } from "@/lib/account-deletion";
+import { noStoreJson, parseJsonBody, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
+import { AccountDeletionBlockedError, requestAccountDeletion } from "@/lib/account-deletion";
 import { updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -51,9 +51,11 @@ export async function PATCH(request: Request) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
   const viewer = await requireOnboardedViewer();
   if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   const rateLimit = await checkRateLimit(`${viewer.id}:profile:delete`, 3, 60 * 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
 
@@ -67,6 +69,9 @@ export async function DELETE() {
       { status: 202 },
     );
   } catch (error) {
+    if (error instanceof AccountDeletionBlockedError) {
+      return noStoreJson({ error: error.message }, { status: 409 });
+    }
     console.error("Account deletion request failed", error);
     return noStoreJson({ error: "Hesap silme isteği başlatılamadı." }, { status: 500 });
   }

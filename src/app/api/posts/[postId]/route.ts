@@ -1,4 +1,5 @@
-import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { noStoreJson, parseJsonBody, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
+import { recordAdminAuditEvent } from "@/lib/admin-audit";
 import { updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -33,13 +34,26 @@ export async function PATCH(
       if (post.authorId !== viewer.id) {
         return noStoreJson({ error: "Yalnızca kendi gönderini düzenleyebilirsin." }, { status: 403 });
       }
-      await getPrisma().post.update({
-        where: { id: postId.data },
-        data: {
-          content: parsed.data.content,
-          type: parsed.data.type,
-          tags: parsed.data.tags,
-        },
+      await getPrisma().$transaction(async (tx) => {
+        await tx.post.update({
+          where: { id: postId.data },
+          data: {
+            content: parsed.data.content,
+            type: parsed.data.type,
+            tags: parsed.data.tags,
+          },
+        });
+        await recordAdminAuditEvent(tx, {
+          action: "POST_UPDATED",
+          actorId: viewer.id,
+          actorLabel: viewer.name,
+          title: "Paylaşımını düzenledi",
+          detail: parsed.data.type,
+          subjectType: "POST",
+          subjectId: postId.data,
+          subjectLabel: "Paylaşım",
+          universityId: viewer.university.id,
+        });
       });
     } else {
       const found = await updateDemoState((state) => {
@@ -61,11 +75,13 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ postId: string }> },
 ) {
   const viewer = await requireCampusViewer();
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   const postId = await parsePostId(params);
   if (!postId.success) return noStoreJson({ error: postId.error.issues[0]?.message }, { status: 400 });
   const rateLimit = await checkRateLimit(`${viewer.id}:posts:delete`, 12, 60_000);
@@ -111,6 +127,17 @@ export async function DELETE(
             },
           });
         }
+        await recordAdminAuditEvent(tx, {
+          action: "POST_REMOVED",
+          actorId: viewer.id,
+          actorLabel: viewer.name,
+          title: isModerator && post.authorId !== viewer.id ? "Paylaşımı moderasyonla kaldırdı" : "Paylaşımını kaldırdı",
+          detail: "Paylaşım yayından kaldırıldı.",
+          subjectType: "POST",
+          subjectId: postId.data,
+          subjectLabel: "Paylaşım",
+          universityId: viewer.university.id,
+        });
       });
     } else {
       const found = await updateDemoState((state) => {

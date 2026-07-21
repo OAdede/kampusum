@@ -20,7 +20,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Viewer } from "@/lib/mock-data";
 
-const navItems = [
+const campusNavItems = [
   { href: "/dashboard", label: "Bugün", icon: Home },
   { href: "/akis", label: "Kampüs akışı", icon: Compass },
   { href: "/ogrenciler", label: "Öğrenciler", icon: ContactRound },
@@ -31,12 +31,18 @@ const navItems = [
   { href: "/kaynaklar", label: "Kaynaklar", icon: BookOpenText },
 ];
 
+const adminNavItems = [
+  { href: "/yonetim/moderasyon", label: "Yönetim merkezi", icon: ShieldCheck },
+  { href: "/akis", label: "Kampüs akışları", icon: Compass },
+];
+
 interface AppSidebarProps {
   viewer: Viewer;
 }
 
 export function AppSidebar({ viewer }: AppSidebarProps) {
   const pathname = usePathname();
+  const navItems = viewer.systemRole === "ADMIN" ? adminNavItems : campusNavItems;
 
   return (
     <aside
@@ -53,7 +59,7 @@ export function AppSidebar({ viewer }: AppSidebarProps) {
         aria-label="Ana gezinme"
       >
         <p className="mb-2 px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-white/35 [@media(max-height:700px)]:mb-1">
-          Kampüs
+          {viewer.systemRole === "ADMIN" ? "Platform" : "Kampüs"}
         </p>
         <div className="grid gap-0.5">
           {navItems.map((item) => {
@@ -83,7 +89,7 @@ export function AppSidebar({ viewer }: AppSidebarProps) {
         data-sidebar-persistent-actions
         className="w-full min-w-0 max-w-full shrink-0 space-y-2 border-t border-white/10 bg-[#13213c] pt-2 [@media(max-height:700px)]:space-y-1.5"
       >
-        {viewer.systemRole !== "STUDENT" && (
+        {viewer.systemRole === "MODERATOR" && (
           <Link
             href="/yonetim/moderasyon"
             aria-current={pathname.startsWith("/yonetim") ? "page" : undefined}
@@ -95,17 +101,12 @@ export function AppSidebar({ viewer }: AppSidebarProps) {
           >
             <ShieldCheck className="size-[18px] shrink-0" />
             <span className="min-w-0 flex-1 truncate">
-              {viewer.systemRole === "ADMIN" ? "Yönetim" : "Moderasyon"}
+              Moderasyon
             </span>
-            {viewer.systemRole === "ADMIN" && (
-              <span className="shrink-0 rounded-md bg-[#174f39]/10 px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.12em] text-[#174f39]">
-                Admin
-              </span>
-            )}
           </Link>
         )}
 
-        <Tooltip>
+        {viewer.systemRole !== "ADMIN" && <Tooltip>
           <TooltipTrigger
             render={
               <Link
@@ -118,7 +119,7 @@ export function AppSidebar({ viewer }: AppSidebarProps) {
             Kaynak paylaş
           </TooltipTrigger>
           <TooltipContent side="right">Not, sunum veya bağlantı ekle</TooltipContent>
-        </Tooltip>
+        </Tooltip>}
 
         <Link
           data-sidebar-profile

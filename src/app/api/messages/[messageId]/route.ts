@@ -1,4 +1,4 @@
-import { noStoreJson, rateLimitedJson } from "@/lib/api";
+import { noStoreJson, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
 import { updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -6,11 +6,13 @@ import { entityIdSchema } from "@/lib/validators";
 import { requireCampusViewer } from "@/lib/viewer";
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ messageId: string }> },
 ) {
   const viewer = await requireCampusViewer();
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   const messageId = entityIdSchema.safeParse((await params).messageId);
   if (!messageId.success) return noStoreJson({ error: messageId.error.issues[0]?.message }, { status: 400 });
   const rateLimit = await checkRateLimit(`${viewer.id}:messages:delete`, 20, 60_000);

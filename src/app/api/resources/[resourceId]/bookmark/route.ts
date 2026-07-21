@@ -1,4 +1,4 @@
-import { noStoreJson, rateLimitedJson } from "@/lib/api";
+import { noStoreJson, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
 import { visibleContentScopeWhere } from "@/lib/content-scope";
 import { updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
@@ -52,10 +52,14 @@ async function changeBookmark(resourceIdValue: string, saved: boolean) {
   }
 }
 
-export async function PUT(_request: Request, { params }: { params: Promise<{ resourceId: string }> }) {
+export async function PUT(request: Request, { params }: { params: Promise<{ resourceId: string }> }) {
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   return changeBookmark((await params).resourceId, true);
 }
 
-export async function DELETE(_request: Request, { params }: { params: Promise<{ resourceId: string }> }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ resourceId: string }> }) {
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   return changeBookmark((await params).resourceId, false);
 }

@@ -1,15 +1,17 @@
-import { noStoreJson, rateLimitedJson } from "@/lib/api";
+import { noStoreJson, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { entityIdSchema } from "@/lib/validators";
 import { requireCampusViewer } from "@/lib/viewer";
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ scheduleId: string }> },
 ) {
   const viewer = await requireCampusViewer();
   if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   if (!hasDatabaseConfig() || viewer.id === "demo-student") {
     return noStoreJson({ error: "Program kaydı için canlı veritabanı gerekli." }, { status: 503 });
   }

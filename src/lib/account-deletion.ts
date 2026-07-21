@@ -2,21 +2,53 @@ import "server-only";
 
 import { z } from "zod";
 
+import { recordAdminAuditEvent } from "@/lib/admin-audit";
 import { getPrisma } from "@/lib/prisma";
 import { deleteR2Prefix, isR2Configured } from "@/lib/r2";
 import type { OnboardedViewer } from "@/lib/viewer";
 
 const deletionJobPayloadSchema = z.object({ deletionRequestId: z.string().min(1).max(128) }).strict();
 
+export class AccountDeletionBlockedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AccountDeletionBlockedError";
+  }
+}
+
 export async function requestAccountDeletion(viewer: OnboardedViewer) {
   const prisma = getPrisma();
   return prisma.$transaction(async (tx) => {
     const user = await tx.user.findUnique({
       where: { id: viewer.id },
-      select: { accountStatus: true },
+      select: { accountStatus: true, role: true },
     });
     if (!user || !["ACTIVE", "SUSPENDED", "DELETION_PENDING"].includes(user.accountStatus)) {
       throw new Error("Account is not eligible for deletion.");
+    }
+
+    if (user.role === "ADMIN") {
+      await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT u."id"
+        FROM "users" u
+        WHERE u."role" = 'ADMIN'
+          AND u."accountStatus" = 'ACTIVE'
+          AND EXISTS (SELECT 1 FROM "accounts" a WHERE a."userId" = u."id")
+        FOR UPDATE
+      `;
+      const otherActiveHumanAdminCount = await tx.user.count({
+        where: {
+          id: { not: viewer.id },
+          role: "ADMIN",
+          accountStatus: "ACTIVE",
+          accounts: { some: {} },
+        },
+      });
+      if (otherActiveHumanAdminCount === 0) {
+        throw new AccountDeletionBlockedError(
+          "Son aktif yönetici hesabı silinemez. Önce başka bir gerçek kullanıcıya yönetici rolü verin.",
+        );
+      }
     }
 
     const alreadyPending = user.accountStatus === "DELETION_PENDING";
@@ -83,6 +115,20 @@ export async function requestAccountDeletion(viewer: OnboardedViewer) {
       });
     }
 
+    if (!alreadyPending) {
+      await recordAdminAuditEvent(tx, {
+        action: "ACCOUNT_DELETION_REQUESTED",
+        actorId: viewer.id,
+        actorLabel: viewer.name,
+        title: "Hesabını silme talebi verdi",
+        detail: "Hesap güvenli silme sırasına alındı.",
+        subjectType: "USER",
+        subjectId: viewer.id,
+        subjectLabel: viewer.name,
+        universityId: viewer.university.id,
+      });
+    }
+
     return request;
   });
 }
@@ -106,7 +152,14 @@ export async function processAccountDeletionJob(payload: unknown) {
   const prisma = getPrisma();
   const request = await prisma.accountDeletionRequest.findUnique({
     where: { id: parsed.data.deletionRequestId },
-    select: { id: true, userId: true, state: true, currentStep: true, universitySlug: true },
+    select: {
+      id: true,
+      userId: true,
+      state: true,
+      currentStep: true,
+      universitySlug: true,
+      user: { select: { universityId: true } },
+    },
   });
   if (!request) throw new Error("Account deletion request not found.");
   if (request.state === "COMPLETED" || request.state === "CANCELLED") {
@@ -221,6 +274,25 @@ export async function processAccountDeletionJob(payload: unknown) {
         await tx.connection.updateMany({
           where: { OR: [{ requesterId: request.userId }, { recipientId: request.userId }] },
           data: { status: "DECLINED", respondedAt: new Date() },
+        });
+        await tx.adminAuditEvent.updateMany({
+          where: { actorId: request.userId },
+          data: { actorLabel: "Anonimleştirilmiş kullanıcı" },
+        });
+        await tx.adminAuditEvent.updateMany({
+          where: { subjectType: "USER", subjectId: request.userId },
+          data: { subjectLabel: "Anonimleştirilmiş kullanıcı" },
+        });
+        await recordAdminAuditEvent(tx, {
+          action: "ACCOUNT_DELETED",
+          actorId: request.userId,
+          actorLabel: "Anonimleştirilmiş kullanıcı",
+          title: "Kampüsüm'den ayrıldı",
+          detail: "Hesap silme ve anonimleştirme adımları tamamlandı.",
+          subjectType: "USER",
+          subjectId: request.userId,
+          subjectLabel: "Anonimleştirilmiş kullanıcı",
+          universityId: request.user.universityId,
         });
         await tx.user.update({
           where: { id: request.userId },

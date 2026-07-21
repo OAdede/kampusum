@@ -250,7 +250,7 @@ export const eventSourceInputSchema = z
     name: z.string().trim().min(3).max(160),
     feedUrl: z.string().trim().url().max(2048),
     kind: z.enum(["RSS", "ICS", "SDU_JSON"]),
-    fetchIntervalMinutes: z.number().int().min(60).max(7 * 24 * 60).default(1440),
+    fetchIntervalMinutes: z.union([z.literal(1440), z.literal(10080)]).default(1440),
   })
   .strict();
 

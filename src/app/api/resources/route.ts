@@ -1,4 +1,5 @@
 import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { recordAdminAuditEvent } from "@/lib/admin-audit";
 import { getResourcesPageData } from "@/lib/campus-data";
 import { updateDemoState } from "@/lib/demo-store";
 import { hasDatabaseConfig, getPrisma } from "@/lib/prisma";
@@ -51,7 +52,7 @@ export async function POST(request: Request) {
               purpose: "RESOURCE",
             })
           : null;
-        return tx.resource.create({
+        const resource = await tx.resource.create({
           data: {
             ownerId: viewer.id,
             universityId: viewer.university.id,
@@ -81,6 +82,19 @@ export async function POST(request: Request) {
             createdAt: true,
           },
         });
+        await recordAdminAuditEvent(tx, {
+          action: "RESOURCE_CREATED",
+          actorId: viewer.id,
+          actorLabel: viewer.name,
+          title: "Yeni kaynak paylaştı",
+          detail: `${result.data.category} · Yerel`,
+          subjectType: "RESOURCE",
+          subjectId: resource.id,
+          subjectLabel: resource.title,
+          universityId: viewer.university.id,
+          occurredAt: resource.createdAt,
+        });
+        return resource;
       });
 
       return noStoreJson({ success: true, data: resource }, { status: 201 });

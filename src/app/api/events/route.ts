@@ -1,4 +1,5 @@
 import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { recordAdminAuditEvent } from "@/lib/admin-audit";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { eventInputSchema } from "@/lib/validators";
@@ -22,22 +23,37 @@ export async function POST(request: Request) {
   }
 
   try {
-    const event = await getPrisma().event.create({
-      data: {
+    const event = await getPrisma().$transaction(async (tx) => {
+      const created = await tx.event.create({
+        data: {
+          universityId: viewer.university.id,
+          createdById: viewer.id,
+          title: parsed.data.title,
+          description: parsed.data.description,
+          organizer: parsed.data.organizer,
+          category: parsed.data.category,
+          location: parsed.data.location,
+          startsAt,
+          endsAt: parsed.data.endsAt ? new Date(parsed.data.endsAt) : null,
+          capacity: parsed.data.capacity || null,
+          coverColor: parsed.data.coverColor,
+          tags: parsed.data.tags,
+        },
+        select: { id: true, title: true, startsAt: true, createdAt: true },
+      });
+      await recordAdminAuditEvent(tx, {
+        action: "EVENT_CREATED",
+        actorId: viewer.id,
+        actorLabel: viewer.name,
+        title: "Yeni etkinlik yayınladı",
+        detail: created.title,
+        subjectType: "EVENT",
+        subjectId: created.id,
+        subjectLabel: created.title,
         universityId: viewer.university.id,
-        createdById: viewer.id,
-        title: parsed.data.title,
-        description: parsed.data.description,
-        organizer: parsed.data.organizer,
-        category: parsed.data.category,
-        location: parsed.data.location,
-        startsAt,
-        endsAt: parsed.data.endsAt ? new Date(parsed.data.endsAt) : null,
-        capacity: parsed.data.capacity || null,
-        coverColor: parsed.data.coverColor,
-        tags: parsed.data.tags,
-      },
-      select: { id: true, title: true, startsAt: true },
+        occurredAt: created.createdAt,
+      });
+      return created;
     });
     return noStoreJson({ success: true, data: event }, { status: 201 });
   } catch (error) {

@@ -6,10 +6,12 @@ import {
   CalendarPlus,
   CalendarX,
   FileText,
+  FilePenLine,
   ShieldAlert,
   UserPlus,
   UserRoundMinus,
   UsersRound,
+  Trash2,
 } from "lucide-react";
 import type {
   AdminActivityKind,
@@ -49,14 +51,39 @@ const kindConfig: Record<
     icon: FileText,
     markerClassName: "bg-[#765ad6] text-white",
   },
+  POST_UPDATED: {
+    label: "Paylaşım düzenlendi",
+    icon: FilePenLine,
+    markerClassName: "bg-[#765ad6] text-white",
+  },
+  POST_REMOVED: {
+    label: "Paylaşım kaldırıldı",
+    icon: Trash2,
+    markerClassName: "bg-[#f26b5b] text-white",
+  },
   RESOURCE_CREATED: {
     label: "Kaynak",
     icon: BookOpenCheck,
     markerClassName: "bg-[#bfe7d5] text-[#174f39]",
   },
+  RESOURCE_UPDATED: {
+    label: "Kaynak düzenlendi",
+    icon: FilePenLine,
+    markerClassName: "bg-[#bfe7d5] text-[#174f39]",
+  },
+  RESOURCE_REMOVED: {
+    label: "Kaynak kaldırıldı",
+    icon: Trash2,
+    markerClassName: "bg-[#f26b5b] text-white",
+  },
   EVENT_CREATED: {
     label: "Etkinlik",
     icon: CalendarPlus,
+    markerClassName: "bg-[#315fdb] text-white",
+  },
+  EVENT_UPDATED: {
+    label: "Etkinlik güncellendi",
+    icon: FilePenLine,
     markerClassName: "bg-[#315fdb] text-white",
   },
   EVENT_CANCELLED: {
@@ -68,6 +95,16 @@ const kindConfig: Record<
     label: "Topluluk",
     icon: UsersRound,
     markerClassName: "bg-[#bfe7d5] text-[#174f39]",
+  },
+  COMMUNITY_UPDATED: {
+    label: "Topluluk güncellendi",
+    icon: FilePenLine,
+    markerClassName: "bg-[#bfe7d5] text-[#174f39]",
+  },
+  COMMUNITY_REMOVED: {
+    label: "Topluluk kaldırıldı",
+    icon: Trash2,
+    markerClassName: "bg-[#f26b5b] text-white",
   },
   MODERATION_ACTION: {
     label: "Moderasyon",

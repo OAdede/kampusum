@@ -1,4 +1,4 @@
-import { noStoreJson, rateLimitedJson } from "@/lib/api";
+import { noStoreJson, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { updateDemoState } from "@/lib/demo-store";
@@ -60,10 +60,14 @@ async function changeBlock(userIdValue: string, blocked: boolean) {
   }
 }
 
-export async function PUT(_request: Request, { params }: { params: Promise<{ userId: string }> }) {
+export async function PUT(request: Request, { params }: { params: Promise<{ userId: string }> }) {
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   return changeBlock((await params).userId, true);
 }
 
-export async function DELETE(_request: Request, { params }: { params: Promise<{ userId: string }> }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ userId: string }> }) {
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   return changeBlock((await params).userId, false);
 }

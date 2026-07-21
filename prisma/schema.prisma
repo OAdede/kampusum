@@ -295,6 +295,7 @@ model User {
   verifications             UserVerification[]
   deletionRequest           AccountDeletionRequest?
   storedObjects             StoredObject[]
+  adminAuditEvents          AdminAuditEvent[]          @relation("AdminAuditActor")
 
   @@unique([universityId, studentNo])
   @@index([universityId])
@@ -344,6 +345,7 @@ model University {
   eventSources      EventSource[]
   eventCandidates   EventCandidate[]
   storedObjects     StoredObject[]
+  adminAuditEvents  AdminAuditEvent[]
 
   @@index([name])
   @@map("universities")
@@ -1014,6 +1016,31 @@ model AccountDeletionRequest {
 
   @@index([state, updatedAt])
   @@map("account_deletion_requests")
+}
+
+model AdminAuditEvent {
+  id           String   @id @default(cuid())
+  action       String
+  actorId      String?
+  actorLabel   String
+  title        String
+  detail       String
+  subjectType  String
+  subjectId    String?
+  subjectLabel String
+  universityId String?
+  metadata     Json?
+  occurredAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  actor      User?       @relation("AdminAuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  university University? @relation(fields: [universityId], references: [id], onDelete: SetNull)
+
+  @@index([occurredAt, id])
+  @@index([universityId, occurredAt])
+  @@index([action, occurredAt])
+  @@index([actorId, occurredAt])
+  @@map("admin_audit_events")
 }
 
 model BackgroundJob {

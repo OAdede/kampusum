@@ -109,13 +109,13 @@ export function CampusStarter({
       </div>
 
       <div className="grid gap-px bg-[#e8ecf3] sm:grid-cols-2">
-        {missingActions.map((action) => {
+        {missingActions.map((action, index) => {
           const Icon = action.icon;
           return (
             <Link
               key={action.key}
               href={action.href}
-              className="group flex min-h-28 items-start gap-3 bg-white p-5 outline-none transition-colors hover:bg-[#f8faff] focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2457d6] motion-reduce:transition-none"
+              className={`group flex min-h-28 items-start gap-3 bg-white p-5 outline-none transition-colors hover:bg-[#f8faff] focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2457d6] motion-reduce:transition-none ${missingActions.length % 2 === 1 && index === missingActions.length - 1 ? "sm:col-span-2" : ""}`}
             >
               <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${action.iconClassName}`}>
                 <Icon className="size-4.5" />

@@ -1,4 +1,4 @@
-import { noStoreJson, rateLimitedJson } from "@/lib/api";
+import { noStoreJson, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
 import { visibleContentScopeWhere } from "@/lib/content-scope";
 import { updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
@@ -90,10 +90,14 @@ async function changeLike(postIdValue: string, liked: boolean) {
   }
 }
 
-export async function PUT(_request: Request, { params }: { params: Promise<{ postId: string }> }) {
+export async function PUT(request: Request, { params }: { params: Promise<{ postId: string }> }) {
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   return changeLike((await params).postId, true);
 }
 
-export async function DELETE(_request: Request, { params }: { params: Promise<{ postId: string }> }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ postId: string }> }) {
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   return changeLike((await params).postId, false);
 }

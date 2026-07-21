@@ -8,6 +8,9 @@ export async function parseJsonBody<T>(
   request: Request,
   schema: ZodType<T>,
 ): Promise<{ success: true; data: T } | { success: false; response: NextResponse }> {
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return { success: false, response: untrusted };
+
   let body: unknown;
   try {
     body = await request.json();

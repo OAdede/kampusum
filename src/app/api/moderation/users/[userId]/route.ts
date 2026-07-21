@@ -1,4 +1,5 @@
 import { noStoreJson, parseJsonBody, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
+import { recordAdminAuditEvent } from "@/lib/admin-audit";
 import { requireCampusModeratorViewer } from "@/lib/access-control";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -53,6 +54,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ us
           action: "USER_RESTORED",
           notes: parsed.data.notes || "Hesap erişimi yeniden açıldı.",
         },
+      });
+      await recordAdminAuditEvent(tx, {
+        action: "MODERATION_ACTION",
+        actorId: viewer.id,
+        actorLabel: viewer.name,
+        title: "Kullanıcı hesabını yeniden açtı",
+        detail: "USER · USER_RESTORED",
+        subjectType: "USER",
+        subjectId: target.id,
+        subjectLabel: "Kullanıcı hesabı",
+        universityId: targetUniversityId,
+        metadata: { action: "USER_RESTORED" },
       });
       await tx.notification.create({
         data: {

@@ -152,12 +152,12 @@ async function seedOfficialEventSources() {
       name: "SDÜ Resmî Etkinlikleri",
       feedUrl,
       kind: "SDU_JSON",
-      fetchIntervalMinutes: 360,
+      fetchIntervalMinutes: 1440,
     },
     update: {
       name: "SDÜ Resmî Etkinlikleri",
       kind: "SDU_JSON",
-      fetchIntervalMinutes: 360,
+      fetchIntervalMinutes: 1440,
     },
   });
 }

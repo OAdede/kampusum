@@ -29,6 +29,7 @@ export async function GET(request: Request) {
       status: true,
       nextFetchAt: true,
       lastSuccessAt: true,
+      fetchIntervalMinutes: true,
       consecutiveFailures: true,
       lastError: true,
     },
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
       where: { universityId_feedUrl: { universityId: university.id, feedUrl: url } },
       create: { universityId: university.id, name: parsed.data.name, feedUrl: url, kind: parsed.data.kind, fetchIntervalMinutes: parsed.data.fetchIntervalMinutes },
       update: { name: parsed.data.name, kind: parsed.data.kind, fetchIntervalMinutes: parsed.data.fetchIntervalMinutes, status: "ACTIVE", nextFetchAt: new Date(), consecutiveFailures: 0, lastError: null },
-      select: { id: true, universityId: true, name: true, feedUrl: true, kind: true, status: true },
+      select: { id: true, universityId: true, name: true, feedUrl: true, kind: true, status: true, fetchIntervalMinutes: true },
     });
     return noStoreJson({
       success: true,

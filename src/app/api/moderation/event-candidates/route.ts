@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     where: {
       ...(universityId ? { universityId } : {}),
       status: "PENDING_REVIEW",
-      startsAt: { gte: new Date(Date.now() - 24 * 60 * 60_000) },
+      startsAt: { gte: new Date() },
     },
     orderBy: [{ startsAt: "asc" }, { detectedAt: "asc" }],
     take: 100,
