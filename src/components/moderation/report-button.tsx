@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { Flag, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useAdminPreview } from "@/components/admin-preview/admin-preview-context";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,6 +28,7 @@ const reasons = [
 export function ReportButton({ subjectType, subjectId, subjectLabel, showLabel = false }: ReportButtonProps) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const isAdminPreview = useAdminPreview();
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -52,8 +54,8 @@ export function ReportButton({ subjectType, subjectId, subjectLabel, showLabel =
   const targetLabel = subjectType === "USER" ? "Profili" : subjectType === "MESSAGE" ? "Mesajı" : "İçeriği";
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button type="button" variant={showLabel ? "outline" : "ghost"} size={showLabel ? "default" : "icon-sm"} className={showLabel ? "rounded-xl border-[#dfe5ef] bg-white font-extrabold text-[#63708a] shadow-none hover:bg-[#f5f7fb]" : "size-8 rounded-lg text-[#8a95a7] hover:bg-[#ffe9e5] hover:text-[#a34d45]"} />}><Flag className="size-3.5" />{showLabel ? `${targetLabel} bildir` : <span className="sr-only">{targetLabel} bildir</span>}</DialogTrigger>
+    <Dialog open={!isAdminPreview && open} onOpenChange={(nextOpen) => !isAdminPreview && setOpen(nextOpen)}>
+      <DialogTrigger render={<Button type="button" disabled={isAdminPreview} title={isAdminPreview ? "Öğrenci önizlemesinde bildirim gönderilemez" : undefined} variant={showLabel ? "outline" : "ghost"} size={showLabel ? "default" : "icon-sm"} className={showLabel ? "rounded-xl border-[#dfe5ef] bg-white font-extrabold text-[#63708a] shadow-none hover:bg-[#f5f7fb]" : "size-8 rounded-lg text-[#8a95a7] hover:bg-[#ffe9e5] hover:text-[#a34d45]"} />}><Flag className="size-3.5" />{showLabel ? (isAdminPreview ? "Salt okunur" : `${targetLabel} bildir`) : <span className="sr-only">{targetLabel} bildir</span>}</DialogTrigger>
       <DialogContent className="rounded-[24px] sm:max-w-[480px]">
         <form onSubmit={submit}>
           <DialogHeader><DialogTitle className="font-heading text-xl">{targetLabel} bildir</DialogTitle><DialogDescription>“{subjectLabel}” için en uygun nedeni seç. Bildirimin ilgili kullanıcıya gösterilmez.</DialogDescription></DialogHeader>

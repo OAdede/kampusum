@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { LoaderCircle, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { ReportButton } from "@/components/moderation/report-button";
+import { useAdminPreview } from "@/components/admin-preview/admin-preview-context";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
@@ -12,6 +13,11 @@ export function UserSafetyActions({ userId, userName }: { userId: string; userNa
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const router = useRouter();
+  const isAdminPreview = useAdminPreview();
+
+  if (isAdminPreview) {
+    return <Button type="button" variant="outline" disabled title="Öğrenci önizlemesinde güvenlik işlemleri kapalıdır" className="rounded-xl bg-white font-extrabold shadow-none"><UserX className="size-4" />Salt okunur önizleme</Button>;
+  }
 
   const block = async () => {
     setSaving(true);

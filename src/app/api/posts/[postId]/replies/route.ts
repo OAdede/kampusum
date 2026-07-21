@@ -4,13 +4,13 @@ import { getDemoState, updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { entityIdSchema, replyInputSchema } from "@/lib/validators";
-import { requireCampusViewer } from "@/lib/viewer";
+import { requireCampusExperienceViewer, requireCampusViewer } from "@/lib/viewer";
 
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ postId: string }> },
 ) {
-  const viewer = await requireCampusViewer();
+  const viewer = await requireCampusExperienceViewer();
   if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
   const postId = entityIdSchema.safeParse((await params).postId);
   if (!postId.success) return noStoreJson({ error: postId.error.issues[0]?.message }, { status: 400 });

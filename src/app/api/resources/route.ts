@@ -6,10 +6,10 @@ import { hasDatabaseConfig, getPrisma } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { claimStoredObject, StoredObjectAccessError } from "@/lib/stored-objects";
 import { entityIdSchema, resourceInputSchema } from "@/lib/validators";
-import { requireCampusViewer } from "@/lib/viewer";
+import { requireCampusExperienceViewer, requireCampusViewer } from "@/lib/viewer";
 
 export async function GET(request: Request) {
-  const viewer = await requireCampusViewer();
+  const viewer = await requireCampusExperienceViewer();
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
   const rateLimit = await checkRateLimit(`${viewer.id}:resources:read`, 120, 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);

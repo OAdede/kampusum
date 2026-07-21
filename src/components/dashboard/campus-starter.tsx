@@ -15,6 +15,7 @@ interface CampusStarterProps {
   communitiesEmpty: boolean;
   resourcesEmpty: boolean;
   scheduleEmpty: boolean;
+  readOnly?: boolean;
 }
 
 interface StarterAction {
@@ -33,6 +34,7 @@ export function CampusStarter({
   communitiesEmpty,
   resourcesEmpty,
   scheduleEmpty,
+  readOnly = false,
 }: CampusStarterProps) {
   const actions: StarterAction[] = [
     {
@@ -114,7 +116,8 @@ export function CampusStarter({
           return (
             <Link
               key={action.key}
-              href={action.href}
+              href={readOnly ? action.href.split("?")[0] : action.href}
+              aria-label={readOnly ? `${action.title}: öğrenci önizlemesinde salt okunur` : undefined}
               className={`group flex min-h-28 items-start gap-3 bg-white p-5 outline-none transition-colors hover:bg-[#f8faff] focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2457d6] motion-reduce:transition-none ${missingActions.length % 2 === 1 && index === missingActions.length - 1 ? "sm:col-span-2" : ""}`}
             >
               <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${action.iconClassName}`}>
@@ -122,7 +125,7 @@ export function CampusStarter({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center justify-between gap-3 text-sm font-extrabold text-[#26334d]">
-                  {action.title}
+                  {readOnly ? ({ feed: "Kampüs akışı", event: "Etkinlik alanı", community: "Topluluk alanı", resource: "Kaynak alanı", schedule: "Kişisel program" }[action.key] ?? action.title) : action.title}
                   <ArrowUpRight className="size-4 shrink-0 text-[#9aa5b7] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transition-none" />
                 </span>
                 <span className="mt-1.5 block text-[11px] font-medium leading-5 text-[#778399]">

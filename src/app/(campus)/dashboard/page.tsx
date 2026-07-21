@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { getCampusStarterPresence, getEventsPageData, getFeedPageData, getScheduleEntries } from "@/lib/campus-data";
 import { getCurrentCampusLinks } from "@/lib/campus-links";
 import { selectFeaturedEvent } from "@/lib/featured-event";
-import { getCurrentViewer } from "@/lib/viewer";
+import { getCampusExperienceViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Bugün" };
 
@@ -20,7 +20,7 @@ export default async function DashboardPage({
 }: {
   searchParams: Promise<{ yeni?: string | string[] }>;
 }) {
-  const viewer = await getCurrentViewer();
+  const viewer = await getCampusExperienceViewer();
   if (viewer?.systemRole === "ADMIN") redirect("/yonetim/moderasyon");
 
   const params = await searchParams;
@@ -69,7 +69,7 @@ export default async function DashboardPage({
           </div>
         </section>
 
-        {starterAreaCount >= 2 && <CampusStarter {...starterState} />}
+        {starterAreaCount >= 2 && <CampusStarter {...starterState} readOnly={Boolean(viewer?.adminPreview)} />}
 
         {(featuredEvent || starterAreaCount < 2) && <section className="flex items-start gap-3 rounded-[20px] border border-[#ead891] bg-[#fff5d5] p-4 sm:items-center">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#f5b942] text-[#3f2f08]"><Sparkles className="size-4" /></span>
@@ -77,7 +77,7 @@ export default async function DashboardPage({
             <p className="text-xs font-extrabold text-[#4e3b0c]">{featuredEvent ? `${featuredEvent.title} yaklaşıyor` : "Kampüs takvimi öğrencilerle büyür"}</p>
             <p className="mt-1 text-[11px] font-semibold leading-5 text-[#80641e]">{featuredEvent ? `${featuredEvent.day} ${featuredEvent.month} · ${featuredEvent.time} · ${featuredEvent.location}` : "Bir atölye, buluşma veya etkinlik biliyorsan kampüs takvimine ekleyebilirsin."}</p>
           </div>
-          <Link href={featuredEvent ? "/etkinlikler" : "/etkinlikler?yeni=1"} className="hidden items-center gap-1 text-xs font-extrabold text-[#6a4e08] sm:flex">{featuredEvent ? "İncele" : "Etkinlik ekle"} <ArrowRight className="size-3.5" /></Link>
+          <Link href={featuredEvent || viewer?.adminPreview ? "/etkinlikler" : "/etkinlikler?yeni=1"} className="hidden items-center gap-1 text-xs font-extrabold text-[#6a4e08] sm:flex">{featuredEvent ? "İncele" : viewer?.adminPreview ? "Etkinlik alanını gör" : "Etkinlik ekle"} <ArrowRight className="size-3.5" /></Link>
         </section>}
 
         <section>
@@ -91,7 +91,7 @@ export default async function DashboardPage({
           <div className="grid gap-4 lg:grid-cols-2">
             {feed.posts.slice(0, 2).map((post, index) => <FeedPostCard key={post.id} post={post} compact imagePriority={index === 0} initialLikedPostIds={feed.likedPostIds} initialSavedPostIds={feed.savedPostIds} />)}
           </div>
-          {feed.posts.length === 0 && <div className="rounded-[22px] border border-dashed border-[#cfd7e4] bg-white/60 px-5 py-10 text-center"><p className="text-sm font-bold text-[#63708a]">Akış henüz boş. İlk paylaşımı sen yapabilirsin.</p><Link href="/akis?yeni=1" className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-[#2457d6]">Paylaşım yaz <ArrowRight className="size-3.5" /></Link></div>}
+          {feed.posts.length === 0 && <div className="rounded-[22px] border border-dashed border-[#cfd7e4] bg-white/60 px-5 py-10 text-center"><p className="text-sm font-bold text-[#63708a]">Akış henüz boş. {viewer?.adminPreview ? "Öğrenciler paylaşım yaptığında burada görünecek." : "İlk paylaşımı sen yapabilirsin."}</p><Link href={viewer?.adminPreview ? "/akis" : "/akis?yeni=1"} className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-[#2457d6]">{viewer?.adminPreview ? "Akış alanını gör" : "Paylaşım yaz"} <ArrowRight className="size-3.5" /></Link></div>}
         </section>
       </div>
 
@@ -116,7 +116,7 @@ export default async function DashboardPage({
               <RsvpButton eventId={featuredEvent.id} compact initialRsvpIds={eventData.rsvpIds} />
             </div>
           </div>
-        </section> : <section className="rounded-[24px] border border-dashed border-[#cfd7e4] bg-white/60 p-6 text-center"><p className="text-sm font-bold text-[#63708a]">Yaklaşan etkinlik bulunmuyor.</p><Link href="/etkinlikler?yeni=1" className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-[#2457d6]">Etkinlik ekle <ArrowRight className="size-3.5" /></Link></section>}
+        </section> : <section className="rounded-[24px] border border-dashed border-[#cfd7e4] bg-white/60 p-6 text-center"><p className="text-sm font-bold text-[#63708a]">Yaklaşan etkinlik bulunmuyor.</p><Link href={viewer?.adminPreview ? "/etkinlikler" : "/etkinlikler?yeni=1"} className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-[#2457d6]">{viewer?.adminPreview ? "Etkinlik alanını gör" : "Etkinlik ekle"} <ArrowRight className="size-3.5" /></Link></section>}
       </aside>
     </div>
   );

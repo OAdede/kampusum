@@ -1,25 +1,30 @@
 import { redirect } from "next/navigation";
+import { AdminPreviewBanner } from "@/components/admin-preview/admin-preview-banner";
+import { AdminPreviewProvider } from "@/components/admin-preview/admin-preview-context";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { Topbar } from "@/components/layout/topbar";
 import { getCampusSearchData, getNotificationData } from "@/lib/campus-data";
 import type { CampusSearchData } from "@/lib/campus-data";
-import { getCurrentViewer } from "@/lib/viewer";
+import { getCampusExperienceViewer, getCurrentViewer } from "@/lib/viewer";
 import { getUnreadMessageCount } from "@/lib/social-data";
+import { getAdminPreviewUniversityOptions } from "@/lib/admin-student-preview";
 
 export const dynamic = "force-dynamic";
 
 export default async function CampusLayout({ children }: { children: React.ReactNode }) {
-  const viewer = await getCurrentViewer();
+  const [viewer, actor] = await Promise.all([getCampusExperienceViewer(), getCurrentViewer()]);
   if (!viewer) redirect("/giris");
   if (viewer.accountStatus !== "ACTIVE") redirect("/hesap-kisitli");
   if (!viewer.onboardingCompleted || !viewer.university) redirect("/baslangic");
   const emptySearchData: CampusSearchData = { people: [], resources: [], events: [], communities: [] };
   const isAdmin = viewer.systemRole === "ADMIN";
-  const [searchData, notificationData, unreadMessageCount] = await Promise.all([
+  const isAdminPreview = Boolean(viewer.adminPreview);
+  const [searchData, notificationData, unreadMessageCount, previewUniversities] = await Promise.all([
     isAdmin ? Promise.resolve(emptySearchData) : getCampusSearchData(),
-    getNotificationData(),
-    isAdmin ? Promise.resolve(0) : getUnreadMessageCount(viewer),
+    isAdminPreview ? Promise.resolve({ items: [], unreadCount: 0 }) : getNotificationData(),
+    isAdmin || isAdminPreview ? Promise.resolve(0) : getUnreadMessageCount(viewer),
+    isAdminPreview && actor ? getAdminPreviewUniversityOptions(actor) : Promise.resolve([]),
   ]);
 
   const rawDate = new Intl.DateTimeFormat("tr-TR", {
@@ -31,21 +36,41 @@ export default async function CampusLayout({ children }: { children: React.React
   const dateLabel = rawDate.charAt(0).toLocaleUpperCase("tr-TR") + rawDate.slice(1);
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[248px_minmax(0,1fr)]">
-      <AppSidebar viewer={viewer} />
-      <div className="min-w-0">
-        <Topbar
-          viewer={viewer}
-          dateLabel={dateLabel}
-          searchData={searchData}
-          notificationData={notificationData}
-          unreadMessageCount={unreadMessageCount}
-        />
-        <main className="mx-auto w-full max-w-[1480px] px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:px-8 lg:pb-10">
-          {children}
-        </main>
+    <AdminPreviewProvider active={isAdminPreview}>
+      <div className="min-h-dvh md:grid md:grid-cols-[248px_minmax(0,1fr)]">
+        <AppSidebar viewer={viewer} />
+        <div className="min-w-0">
+          {isAdminPreview ? (
+            <div className="sticky top-0 z-50">
+              <AdminPreviewBanner
+                universityId={viewer.university.id}
+                universityName={viewer.university.name}
+                universities={previewUniversities}
+              />
+              <Topbar
+                viewer={viewer}
+                dateLabel={dateLabel}
+                searchData={searchData}
+                notificationData={notificationData}
+                unreadMessageCount={unreadMessageCount}
+                embedded
+              />
+            </div>
+          ) : (
+            <Topbar
+              viewer={viewer}
+              dateLabel={dateLabel}
+              searchData={searchData}
+              notificationData={notificationData}
+              unreadMessageCount={unreadMessageCount}
+            />
+          )}
+          <main className="mx-auto w-full max-w-[1480px] px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:px-8 lg:pb-10">
+            {children}
+          </main>
+        </div>
+        <MobileNav systemRole={viewer.systemRole} />
       </div>
-      <MobileNav systemRole={viewer.systemRole} />
-    </div>
+    </AdminPreviewProvider>
   );
 }

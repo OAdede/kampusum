@@ -7,14 +7,14 @@ import { BlockedUsers } from "@/components/profile/blocked-users";
 import { AcademicEmailVerification } from "@/components/profile/academic-email-verification";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
-import { getCurrentViewer } from "@/lib/viewer";
+import { getCampusExperienceViewer } from "@/lib/viewer";
 import { isAcademicEmailDeliveryConfigured } from "@/lib/academic-email-service";
 import { getBlockedUsers, getProfileStats } from "@/lib/campus-data";
 
 export const metadata: Metadata = { title: "Profilim" };
 
 export default async function ProfilePage() {
-  const [viewer, stats, blockedUsers] = await Promise.all([getCurrentViewer(), getProfileStats(), getBlockedUsers()]);
+  const [viewer, stats, blockedUsers] = await Promise.all([getCampusExperienceViewer(), getProfileStats(), getBlockedUsers()]);
   if (!viewer) return null;
   const linkedInReady = isLinkedInConfigured();
   const profileChecks = [

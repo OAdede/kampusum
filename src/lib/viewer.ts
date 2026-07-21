@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { auth, isDemoModeEnabled, isLinkedInConfigured } from "@/auth";
+import { resolveAdminStudentPreview } from "@/lib/admin-student-preview";
 import { getDemoState } from "@/lib/demo-store";
 import { getE2ETestUserId } from "@/lib/e2e-test-auth";
 import type { Viewer } from "@/lib/mock-data";
@@ -119,6 +120,14 @@ async function loadCurrentViewer(): Promise<Viewer | null> {
 
 export const getCurrentViewer = cache(loadCurrentViewer);
 
+async function loadCampusExperienceViewer(): Promise<Viewer | null> {
+  const actor = await getCurrentViewer();
+  if (!actor) return null;
+  return (await resolveAdminStudentPreview(actor)) ?? actor;
+}
+
+export const getCampusExperienceViewer = cache(loadCampusExperienceViewer);
+
 export async function requireApiViewer(): Promise<Viewer | null> {
   const viewer = await getCurrentViewer();
   if (!viewer || viewer.accountStatus !== "ACTIVE") return null;
@@ -127,8 +136,16 @@ export async function requireApiViewer(): Promise<Viewer | null> {
 
 export async function requireCampusViewer(): Promise<CampusViewer | null> {
   const viewer = await requireOnboardedViewer();
-  if (!viewer || viewer.accountStatus !== "ACTIVE") return null;
+  if (!viewer || viewer.accountStatus !== "ACTIVE" || viewer.systemRole === "ADMIN") return null;
   return viewer;
+}
+
+export async function requireCampusExperienceViewer(): Promise<CampusViewer | null> {
+  const viewer = await getCampusExperienceViewer();
+  if (!viewer?.onboardingCompleted || !viewer.university || viewer.accountStatus !== "ACTIVE") {
+    return null;
+  }
+  return viewer as CampusViewer;
 }
 
 export async function requireOnboardedViewer(): Promise<OnboardedViewer | null> {

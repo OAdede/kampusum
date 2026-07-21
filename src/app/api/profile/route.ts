@@ -4,7 +4,7 @@ import { updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { profileInputSchema } from "@/lib/validators";
-import { requireCampusViewer, requireOnboardedViewer } from "@/lib/viewer";
+import { requireCampusViewer } from "@/lib/viewer";
 
 export async function PATCH(request: Request) {
   const viewer = await requireCampusViewer();
@@ -52,7 +52,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const viewer = await requireOnboardedViewer();
+  const viewer = await requireCampusViewer();
   if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
   const untrusted = rejectUntrustedMutation(request);
   if (untrusted) return untrusted;

@@ -16,6 +16,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
+import { useAdminPreview } from "@/components/admin-preview/admin-preview-context";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Viewer } from "@/lib/mock-data";
@@ -42,6 +43,7 @@ interface AppSidebarProps {
 
 export function AppSidebar({ viewer }: AppSidebarProps) {
   const pathname = usePathname();
+  const isAdminPreview = useAdminPreview();
   const navItems = viewer.systemRole === "ADMIN" ? adminNavItems : campusNavItems;
 
   return (
@@ -106,7 +108,7 @@ export function AppSidebar({ viewer }: AppSidebarProps) {
           </Link>
         )}
 
-        {viewer.systemRole !== "ADMIN" && <Tooltip>
+        {viewer.systemRole !== "ADMIN" && !isAdminPreview && <Tooltip>
           <TooltipTrigger
             render={
               <Link

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Check, Clock3, LoaderCircle, MessageCircle, UserPlus, UserRoundX, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useAdminPreview } from "@/components/admin-preview/admin-preview-context";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { ConnectionState } from "@/lib/social-types";
 
@@ -21,6 +22,11 @@ export function ConnectionActions({ userId, userName, initialConnection, compact
   const [saving, setSaving] = useState(false);
   const [disconnectOpen, setDisconnectOpen] = useState(false);
   const router = useRouter();
+  const isAdminPreview = useAdminPreview();
+
+  if (isAdminPreview) {
+    return <Button type="button" variant="outline" size={compact ? "sm" : "default"} disabled title="Öğrenci önizlemesinde bağlantı işlemleri kapalıdır" className="rounded-xl bg-white font-extrabold shadow-none"><UserPlus className="size-4" />Salt okunur önizleme</Button>;
+  }
 
   const sendRequest = async () => {
     setSaving(true);

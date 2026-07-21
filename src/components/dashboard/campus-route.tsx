@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowUpRight, LoaderCircle, MapPin, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { useAdminPreview } from "@/components/admin-preview/admin-preview-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,13 +33,15 @@ interface CampusRouteProps {
 
 export function CampusRoute({ entries, initialAddOpen = false }: CampusRouteProps) {
   const router = useRouter();
+  const isAdminPreview = useAdminPreview();
   const [programOpen, setProgramOpen] = useState(false);
-  const [addOpen, setAddOpen] = useState(initialAddOpen);
+  const [addOpen, setAddOpen] = useState(initialAddOpen && !isAdminPreview);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const addScheduleItem = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isAdminPreview) return;
     const form = new FormData(event.currentTarget);
     const startsAt = localDateTimeToIso(String(form.get("startDate") || ""), String(form.get("startTime") || ""));
     const endsAt = localDateTimeToIso(String(form.get("endDate") || ""), String(form.get("endTime") || ""));
@@ -78,6 +81,7 @@ export function CampusRoute({ entries, initialAddOpen = false }: CampusRouteProp
   };
 
   const deleteScheduleItem = async (id: string) => {
+    if (isAdminPreview) return;
     setDeletingId(id);
     try {
       const response = await fetch(`/api/schedule/${encodeURIComponent(id)}`, { method: "DELETE" });
@@ -122,7 +126,7 @@ export function CampusRoute({ entries, initialAddOpen = false }: CampusRouteProp
       </div>
 
         <div className="mt-5 grid grid-cols-2 gap-2">
-          <Button type="button" variant="outline" onClick={() => setAddOpen(true)} className="h-auto rounded-xl px-3 py-3 text-[10px] font-extrabold"><Plus className="size-4 text-[#2457d6]" />Durak ekle</Button>
+          <Button type="button" variant="outline" disabled={isAdminPreview} title={isAdminPreview ? "Öğrenci önizlemesi salt okunurdur" : undefined} onClick={() => setAddOpen(true)} className="h-auto rounded-xl px-3 py-3 text-[10px] font-extrabold"><Plus className="size-4 text-[#2457d6]" />{isAdminPreview ? "Salt okunur" : "Durak ekle"}</Button>
           <Button type="button" variant="ghost" onClick={() => setProgramOpen(true)} className="h-auto justify-between rounded-xl bg-[#f1f4f8] px-3 py-3 text-[10px] font-extrabold text-[#33405a] hover:bg-[#e8edf5]">Programı aç<ArrowUpRight className="size-4 text-[#2457d6]" /></Button>
         </div>
       </section>
@@ -141,7 +145,7 @@ export function CampusRoute({ entries, initialAddOpen = false }: CampusRouteProp
                   <p className="text-xs font-extrabold text-[#273550]">{entry.title}</p>
                   <p className="mt-1 text-[10px] font-semibold text-[#7b879c]">{entry.endTime} · {entry.location}{entry.code ? ` · ${entry.code}` : ""}</p>
                 </div>
-                <Button type="button" variant="ghost" size="icon-sm" disabled={deletingId === entry.id} onClick={() => void deleteScheduleItem(entry.id)} className="size-7 rounded-lg text-[#a34d45] hover:bg-[#ffe9e5] hover:text-[#a34d45]">{deletingId === entry.id ? <LoaderCircle className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}<span className="sr-only">Program kaydını sil</span></Button>
+                {!isAdminPreview && <Button type="button" variant="ghost" size="icon-sm" disabled={deletingId === entry.id} onClick={() => void deleteScheduleItem(entry.id)} className="size-7 rounded-lg text-[#a34d45] hover:bg-[#ffe9e5] hover:text-[#a34d45]">{deletingId === entry.id ? <LoaderCircle className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}<span className="sr-only">Program kaydını sil</span></Button>}
               </div>
             ))}
             {entries.length === 0 && <p className="rounded-xl border border-dashed border-[#cfd7e4] px-4 py-7 text-center text-xs font-bold text-[#7b879c]">Programın şu an boş.</p>}
@@ -149,7 +153,7 @@ export function CampusRoute({ entries, initialAddOpen = false }: CampusRouteProp
         </DialogContent>
       </Dialog>
 
-      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+      <Dialog open={!isAdminPreview && addOpen} onOpenChange={(nextOpen) => !isAdminPreview && setAddOpen(nextOpen)}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-[24px] sm:max-w-[520px]">
           <form onSubmit={addScheduleItem}>
             <DialogHeader><DialogTitle className="font-heading text-xl">Programına durak ekle</DialogTitle><DialogDescription>Ders, laboratuvar, etkinlik veya teslim tarihini kaydet.</DialogDescription></DialogHeader>

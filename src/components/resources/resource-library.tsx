@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useAdminPreview } from "@/components/admin-preview/admin-preview-context";
 import {
   Dialog,
   DialogContent,
@@ -87,6 +88,7 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { items: saved, toggle: toggleSaved } = usePersistentSet("kampusum-resources", savedIds);
   const { upload, isUploading, progress } = useResourceUpload();
+  const isAdminPreview = useAdminPreview();
 
   const shown = useMemo(() => {
     const normalized = query.toLocaleLowerCase("tr-TR");
@@ -99,6 +101,7 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
   }, [filter, query, resources, scopeFilter]);
 
   const resetDialog = (nextOpen: boolean) => {
+    if (isAdminPreview && nextOpen) return;
     setOpen(nextOpen);
     if (!nextOpen) {
       setForm(initialForm);
@@ -107,6 +110,7 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
   };
 
   const openResource = async (resource: ResourceItem) => {
+    if (isAdminPreview) return;
     setPendingResourceId(resource.id);
     try {
       const response = await fetch(`/api/resources/${encodeURIComponent(resource.id)}/download`, { method: "POST" });
@@ -181,6 +185,7 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
   };
 
   const changeBookmark = async (resourceId: string, isSaved: boolean) => {
+    if (isAdminPreview) return;
     const nextSaved = !isSaved;
     toggleSaved(resourceId);
     setPendingResourceId(resourceId);
@@ -292,7 +297,7 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
           <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#8490a5]" />
           <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ders kodu, başlık veya etiket ara" className="h-11 rounded-xl bg-white pl-10" />
         </div>
-        <Button onClick={() => setOpen(true)} className="h-11 rounded-xl px-4 text-xs font-extrabold"><Plus className="size-4" />Kaynak paylaş</Button>
+        <Button disabled={isAdminPreview} title={isAdminPreview ? "Öğrenci önizlemesi salt okunurdur" : undefined} onClick={() => setOpen(true)} className="h-11 rounded-xl px-4 text-xs font-extrabold"><Plus className="size-4" />{isAdminPreview ? "Salt okunur" : "Kaynak paylaş"}</Button>
       </div>
 
       <div className="mb-5 flex flex-wrap gap-2">
@@ -321,20 +326,20 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
                   <div className="flex flex-wrap items-center gap-2"><Badge variant="secondary" className="h-5 rounded-md px-1.5 font-mono text-[9px]">{resource.courseCode}</Badge><span className="text-[9px] font-bold uppercase tracking-wider text-[#8792a6]">{resource.category}</span>{resource.scope === "GLOBAL" && <span className="rounded-md bg-[#e8efff] px-1.5 py-1 font-mono text-[8px] font-bold uppercase tracking-wider text-[#2457d6]">Tüm Kampüsler</span>}</div>
                   <h2 className="mt-2 text-balance font-heading text-[16px] font-bold leading-5 tracking-[-0.025em] text-[#13213c]">{resource.title}</h2>
                 </div>
-                <Button variant="ghost" size="icon" aria-pressed={isSaved} disabled={pendingResourceId === resource.id} onClick={() => void changeBookmark(resource.id, isSaved)} className={`-mr-2 -mt-2 size-9 rounded-xl ${isSaved ? "text-[#2457d6]" : "text-[#8290a6]"}`}>{pendingResourceId === resource.id ? <LoaderCircle className="size-4 animate-spin" /> : <Bookmark className={`size-4 ${isSaved ? "fill-current" : ""}`} />}<span className="sr-only">{isSaved ? "Kaydedilenlerden çıkar" : "Kaydet"}</span></Button>
+                <Button variant="ghost" size="icon" aria-pressed={isSaved} title={isAdminPreview ? "Öğrenci önizlemesinde kaynak kaydedilemez" : undefined} disabled={isAdminPreview || pendingResourceId === resource.id} onClick={() => void changeBookmark(resource.id, isSaved)} className={`-mr-2 -mt-2 size-9 rounded-xl ${isSaved ? "text-[#2457d6]" : "text-[#8290a6]"}`}>{pendingResourceId === resource.id ? <LoaderCircle className="size-4 animate-spin" /> : <Bookmark className={`size-4 ${isSaved ? "fill-current" : ""}`} />}<span className="sr-only">{isSaved ? "Kaydedilenlerden çıkar" : "Kaydet"}</span></Button>
               </div>
               <p className="mt-3 min-h-10 text-xs font-medium leading-5 text-[#63708a]">{resource.description}</p>
               <div className="mt-4 flex flex-wrap gap-1.5">{resource.tags.map((tag) => <span key={tag} className="rounded-md bg-[#f1f4f8] px-2 py-1 font-mono text-[9px] text-[#6f7c92]">#{tag}</span>)}</div>
               <div className="mt-5 flex items-center justify-between border-t border-[#edf0f5] pt-4">
                 <div><p className="text-[10px] font-extrabold text-[#3d4961]">{resource.author}</p><p className="mt-0.5 font-mono text-[8px] text-[#8c96a8]">{resource.time} · {resource.fileType}</p></div>
-                <div className="flex items-center gap-1">{resource.canManage ? <ManageResourceActions resource={resource} onUpdated={(updated) => setResources((current) => current.map((item) => item.id === updated.id ? updated : item))} onDeleted={(resourceId) => setResources((current) => current.filter((item) => item.id !== resourceId))} /> : <ReportButton subjectType="RESOURCE" subjectId={resource.id} subjectLabel={resource.title} />}<Button variant="outline" size="sm" disabled={pendingResourceId === resource.id} onClick={() => void openResource(resource)} className="h-8 rounded-lg px-3 text-[11px] font-extrabold">{pendingResourceId === resource.id ? <LoaderCircle className="size-3.5 animate-spin" /> : isLink ? <Link2 className="size-3.5" /> : <Download className="size-3.5" />}{isLink ? "Aç" : "İndir"}</Button></div>
+                <div className="flex items-center gap-1">{!isAdminPreview && (resource.canManage ? <ManageResourceActions resource={resource} onUpdated={(updated) => setResources((current) => current.map((item) => item.id === updated.id ? updated : item))} onDeleted={(resourceId) => setResources((current) => current.filter((item) => item.id !== resourceId))} /> : <ReportButton subjectType="RESOURCE" subjectId={resource.id} subjectLabel={resource.title} />)}<Button variant="outline" size="sm" title={isAdminPreview ? "İndirme ve sayaç değişiklikleri önizlemede kapalıdır" : undefined} disabled={isAdminPreview || pendingResourceId === resource.id} onClick={() => void openResource(resource)} className="h-8 rounded-lg px-3 text-[11px] font-extrabold">{pendingResourceId === resource.id ? <LoaderCircle className="size-3.5 animate-spin" /> : isLink ? <Link2 className="size-3.5" /> : <Download className="size-3.5" />}{isAdminPreview ? "Önizleme" : isLink ? "Aç" : "İndir"}</Button></div>
               </div>
             </article>
           );
         })}
       </div>
 
-      {shown.length === 0 && <div className="rounded-[24px] border border-dashed border-[#cfd7e4] bg-white/60 px-6 py-16 text-center"><BookOpenText className="mx-auto size-8 text-[#9aa5b7]" /><p className="mt-3 text-sm font-bold text-[#33405a]">{resources.length === 0 ? "Kampüs kütüphanesi henüz boş" : "Bu aramayla eşleşen kaynak yok."}</p>{resources.length === 0 && <><p className="mx-auto mt-2 max-w-sm text-xs font-medium leading-5 text-[#7b879c]">Kendi hazırladığın notu, sunumu veya yararlı bir bağlantıyı paylaşarak ilk rafı sen doldurabilirsin.</p><Button onClick={() => setOpen(true)} className="mt-4 rounded-xl text-xs font-extrabold"><Plus className="size-4" />İlk kaynağı paylaş</Button></>}</div>}
+      {shown.length === 0 && <div className="rounded-[24px] border border-dashed border-[#cfd7e4] bg-white/60 px-6 py-16 text-center"><BookOpenText className="mx-auto size-8 text-[#9aa5b7]" /><p className="mt-3 text-sm font-bold text-[#33405a]">{resources.length === 0 ? "Kampüs kütüphanesi henüz boş" : "Bu aramayla eşleşen kaynak yok."}</p>{resources.length === 0 && <><p className="mx-auto mt-2 max-w-sm text-xs font-medium leading-5 text-[#7b879c]">{isAdminPreview ? "Öğrenciler kaynak paylaştığında bu raf dolmaya başlar." : "Kendi hazırladığın notu, sunumu veya yararlı bir bağlantıyı paylaşarak ilk rafı sen doldurabilirsin."}</p>{!isAdminPreview && <Button onClick={() => setOpen(true)} className="mt-4 rounded-xl text-xs font-extrabold"><Plus className="size-4" />İlk kaynağı paylaş</Button>}</>}</div>}
 
       {nextCursor && (
         <Button type="button" variant="outline" onClick={() => void loadMore()} disabled={isLoadingMore} className="mt-5 w-full rounded-xl bg-white py-5 text-xs font-extrabold">
@@ -343,7 +348,7 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
         </Button>
       )}
 
-      <Dialog open={open} onOpenChange={resetDialog}>
+      <Dialog open={!isAdminPreview && open} onOpenChange={resetDialog}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-[24px] sm:max-w-[560px]">
           <form onSubmit={submit}>
             <DialogHeader>

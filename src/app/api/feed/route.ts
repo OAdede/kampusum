@@ -2,10 +2,10 @@ import { noStoreJson, rateLimitedJson } from "@/lib/api";
 import { getFeedPageData } from "@/lib/campus-data";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { entityIdSchema } from "@/lib/validators";
-import { requireCampusViewer } from "@/lib/viewer";
+import { requireCampusExperienceViewer } from "@/lib/viewer";
 
 export async function GET(request: Request) {
-  const viewer = await requireCampusViewer();
+  const viewer = await requireCampusExperienceViewer();
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
 
   const rateLimit = await checkRateLimit(`${viewer.id}:feed:read`, 120, 60_000);

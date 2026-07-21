@@ -12,7 +12,7 @@ import { getAdminCampusFeedPreview } from "@/lib/admin-campus-feed";
 import { getFeedPageData } from "@/lib/campus-data";
 import { resolveManagementScope } from "@/lib/management-scope";
 import { entityIdSchema } from "@/lib/validators";
-import { getCurrentViewer } from "@/lib/viewer";
+import { getCampusExperienceViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Kampüs akışı" };
 
@@ -26,7 +26,7 @@ export default async function FeedPage({
   }>;
 }) {
   const params = await searchParams;
-  const viewer = await getCurrentViewer();
+  const viewer = await getCampusExperienceViewer();
   if (!viewer) return null;
 
   if (viewer.systemRole === "ADMIN") {

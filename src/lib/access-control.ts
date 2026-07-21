@@ -4,7 +4,7 @@ import { hasAdminAccess, hasModeratorAccess } from "@/lib/access-control-core";
 import type { Viewer } from "@/lib/mock-data";
 import {
   requireApiViewer,
-  requireCampusViewer,
+  requireOnboardedViewer,
   type CampusViewer,
 } from "@/lib/viewer";
 
@@ -34,13 +34,13 @@ export async function requireActiveAdminViewer(): Promise<ActiveAdminViewer | nu
 }
 
 export async function requireCampusModeratorViewer(): Promise<CampusModeratorViewer | null> {
-  const viewer = await requireCampusViewer();
-  if (!viewer || !hasModeratorAccess(viewer.systemRole)) return null;
+  const viewer = await requireOnboardedViewer();
+  if (!viewer || viewer.accountStatus !== "ACTIVE" || !hasModeratorAccess(viewer.systemRole)) return null;
   return viewer as CampusModeratorViewer;
 }
 
 export async function requireCampusAdminViewer(): Promise<CampusAdminViewer | null> {
-  const viewer = await requireCampusViewer();
-  if (!viewer || !hasAdminAccess(viewer.systemRole)) return null;
+  const viewer = await requireOnboardedViewer();
+  if (!viewer || viewer.accountStatus !== "ACTIVE" || !hasAdminAccess(viewer.systemRole)) return null;
   return viewer as CampusAdminViewer;
 }

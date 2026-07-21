@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
 import { ResourceLibrary } from "@/components/resources/resource-library";
 import { getResourcesPageData } from "@/lib/campus-data";
-import { getCurrentViewer } from "@/lib/viewer";
+import { getCampusExperienceViewer } from "@/lib/viewer";
 
 export const metadata: Metadata = { title: "Kaynaklar" };
 
@@ -12,7 +12,7 @@ export default async function ResourcesPage({
   searchParams: Promise<{ yeni?: string | string[] }>;
 }) {
   const params = await searchParams;
-  const [viewer, data] = await Promise.all([getCurrentViewer(), getResourcesPageData()]);
+  const [viewer, data] = await Promise.all([getCampusExperienceViewer(), getResourcesPageData()]);
   if (!viewer) return null;
 
   return (

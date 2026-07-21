@@ -33,6 +33,10 @@ export const entityIdSchema = z
   .max(128)
   .regex(/^[a-zA-Z0-9_-]+$/, "Geçersiz kayıt kimliği.");
 
+export const adminStudentPreviewSchema = z
+  .object({ universityId: entityIdSchema })
+  .strict();
+
 export const resourceInputSchema = z
   .object({
     title: z.string().trim().min(3, "Başlık en az 3 karakter olmalı.").max(120),

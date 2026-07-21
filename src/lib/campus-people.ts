@@ -4,7 +4,7 @@ import { demoViewer } from "@/lib/mock-data";
 import { getDemoState } from "@/lib/demo-store";
 import type { CampusPerson, CampusPersonProfile } from "@/lib/people-types";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
-import { getCurrentViewer } from "@/lib/viewer";
+import { getCampusExperienceViewer } from "@/lib/viewer";
 import { connectionPairKey } from "@/lib/social-core";
 
 function initials(name: string): string {
@@ -88,7 +88,7 @@ function sortPeople(people: CampusPerson[]): CampusPerson[] {
 }
 
 export async function getCampusPeople(): Promise<CampusPerson[]> {
-  const viewer = await getCurrentViewer();
+  const viewer = await getCampusExperienceViewer();
   if (!viewer?.university || !viewer.onboardingCompleted) return [];
   if (!hasDatabaseConfig() || viewer.id === "demo-student") {
     return viewer.id === "demo-student" ? sortPeople([...demoCampusPeople]) : [];
@@ -146,7 +146,7 @@ export async function getCampusPeople(): Promise<CampusPerson[]> {
 }
 
 export async function getCampusPersonProfile(userId: string): Promise<CampusPersonProfile | null> {
-  const viewer = await getCurrentViewer();
+  const viewer = await getCampusExperienceViewer();
   if (!viewer?.university || !viewer.onboardingCompleted) return null;
   if (viewer.id === userId) return null;
 

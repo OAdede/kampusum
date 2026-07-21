@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CalendarPlus, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useAdminPreview } from "@/components/admin-preview/admin-preview-context";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,7 +16,8 @@ const categories = ["Akademik", "Kariyer", "Teknoloji", "Sosyal", "Spor", "Sanat
 
 export function CreateEventDialog({ initialOpen = false }: { initialOpen?: boolean }) {
   const router = useRouter();
-  const [open, setOpen] = useState(initialOpen);
+  const isAdminPreview = useAdminPreview();
+  const [open, setOpen] = useState(initialOpen && !isAdminPreview);
   const [saving, setSaving] = useState(false);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -69,8 +71,8 @@ export function CreateEventDialog({ initialOpen = false }: { initialOpen?: boole
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button className="rounded-xl text-xs font-extrabold" />}><CalendarPlus className="size-4" />Etkinlik ekle</DialogTrigger>
+    <Dialog open={open} onOpenChange={(nextOpen) => !isAdminPreview && setOpen(nextOpen)}>
+      <DialogTrigger render={<Button disabled={isAdminPreview} title={isAdminPreview ? "Öğrenci önizlemesi salt okunurdur" : undefined} className="rounded-xl text-xs font-extrabold" />}><CalendarPlus className="size-4" />{isAdminPreview ? "Salt okunur" : "Etkinlik ekle"}</DialogTrigger>
       <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-[24px] sm:max-w-[580px]">
         <form onSubmit={submit}>
           <DialogHeader><DialogTitle className="font-heading text-xl">Kampüs etkinliği oluştur</DialogTitle><DialogDescription>Öğrencilerin katılabileceği gerçek bir buluşmayı kampüs takvimine ekle.</DialogDescription></DialogHeader>
