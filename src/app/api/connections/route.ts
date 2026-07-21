@@ -57,6 +57,7 @@ export async function POST(request: Request) {
     const target = await prisma.user.findFirst({
       where: {
         id: parsed.data.userId,
+        role: { not: "ADMIN" },
         universityId: viewer.university.id,
         accountStatus: "ACTIVE",
         onboardingCompletedAt: { not: null },

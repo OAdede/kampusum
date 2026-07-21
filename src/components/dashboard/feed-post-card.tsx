@@ -288,16 +288,16 @@ export function FeedPostCard({ post, compact = false, initialLikedPostIds = [], 
       </div>
 
       <div className="mt-4 flex items-center border-t border-[#edf0f5] pt-3">
-        <Button variant="ghost" size="sm" onClick={() => void changeLike()} disabled={pendingAction === "like"} className={`h-8 gap-1.5 rounded-lg px-2.5 text-xs ${isLiked ? "text-[#d84f45]" : "text-[#6e7b91]"}`}>
+        <Button variant="ghost" size="sm" aria-label={isLiked ? "Beğeniyi kaldır" : "Gönderiyi beğen"} aria-pressed={isLiked} onClick={() => void changeLike()} disabled={pendingAction === "like"} className={`h-8 gap-1.5 rounded-lg px-2.5 text-xs ${isLiked ? "text-[#d84f45]" : "text-[#6e7b91]"}`}>
           {pendingAction === "like" ? <LoaderCircle className="size-4 animate-spin" /> : <Heart className={`size-4 ${isLiked ? "fill-current" : ""}`} />}
           {likeCount}
         </Button>
-        <Button variant="ghost" size="sm" onClick={toggleReplies} className="h-8 gap-1.5 rounded-lg px-2.5 text-xs text-[#6e7b91]"><MessageCircle className="size-4" />{replyCount}</Button>
+        <Button variant="ghost" size="sm" aria-label={replyOpen ? "Yanıtları kapat" : "Yanıtları aç"} aria-expanded={replyOpen} onClick={toggleReplies} className="h-8 gap-1.5 rounded-lg px-2.5 text-xs text-[#6e7b91]"><MessageCircle className="size-4" />{replyCount}</Button>
         <Button variant="ghost" size="sm" onClick={() => void share()} className="hidden h-8 gap-1.5 rounded-lg px-2.5 text-xs text-[#6e7b91] sm:flex"><Send className="size-4" />Paylaş</Button>
         {!post.canManage && <div className="ml-auto"><ReportButton subjectType="POST" subjectId={post.id} subjectLabel={displayPost.content.slice(0, 80)} /></div>}
-        <Button variant="ghost" size="icon" onClick={() => void save()} disabled={pendingAction === "save"} className={`size-8 rounded-lg ${isSaved ? "text-[#2457d6]" : "text-[#6e7b91]"}`}>
+        <Button variant="ghost" size="icon" aria-pressed={isSaved} onClick={() => void save()} disabled={pendingAction === "save"} className={`size-8 rounded-lg ${isSaved ? "text-[#2457d6]" : "text-[#6e7b91]"}`}>
           {pendingAction === "save" ? <LoaderCircle className="size-4 animate-spin" /> : <Bookmark className={`size-4 ${isSaved ? "fill-current" : ""}`} />}
-          <span className="sr-only">Kaydet</span>
+          <span className="sr-only">{isSaved ? "Kaydedilenlerden çıkar" : "Kaydet"}</span>
         </Button>
       </div>
 
