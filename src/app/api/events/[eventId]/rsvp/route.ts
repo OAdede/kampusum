@@ -1,4 +1,4 @@
-import { noStoreJson, rateLimitedJson } from "@/lib/api";
+import { noStoreJson, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
 import { visibleContentScopeWhere } from "@/lib/content-scope";
 import { updateDemoState } from "@/lib/demo-store";
 import { campusEvents } from "@/lib/mock-data";
@@ -92,10 +92,14 @@ async function changeRsvp(eventIdValue: string, attending: boolean) {
   }
 }
 
-export async function PUT(_request: Request, { params }: { params: Promise<{ eventId: string }> }) {
+export async function PUT(request: Request, { params }: { params: Promise<{ eventId: string }> }) {
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   return changeRsvp((await params).eventId, true);
 }
 
-export async function DELETE(_request: Request, { params }: { params: Promise<{ eventId: string }> }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ eventId: string }> }) {
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   return changeRsvp((await params).eventId, false);
 }

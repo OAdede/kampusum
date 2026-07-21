@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { EventSourceHealthItem } from "@/lib/event-moderation-types";
+import { getEventSourceHealthState, type EventSourceHealthItem } from "@/lib/event-moderation-types";
 import type { ManagementUniversityOption } from "@/lib/management-scope";
 
 const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
@@ -69,6 +69,7 @@ export function EventSourceHealth({
           ...payload.data!,
           nextFetchAt: now,
           lastSuccessAt: null,
+          fetchIntervalMinutes: Number(form.get("fetchIntervalMinutes") || 1440),
           consecutiveFailures: 0,
           lastError: null,
           pendingCandidateCount: 0,
@@ -84,7 +85,7 @@ export function EventSourceHealth({
     }
   };
 
-  const healthyCount = sources.filter((source) => source.status === "ACTIVE" && source.consecutiveFailures === 0).length;
+  const healthyCount = sources.filter((source) => getEventSourceHealthState(source) === "HEALTHY").length;
   const problemCount = sources.length - healthyCount;
 
   return (
@@ -122,7 +123,7 @@ export function EventSourceHealth({
                 <div className="grid gap-2"><Label htmlFor="source-url">RSS veya ICS adresi</Label><Input id="source-url" name="feedUrl" type="url" required maxLength={2048} placeholder="https://universite.edu.tr/etkinlikler.rss" /></div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="grid gap-2"><Label htmlFor="source-kind">Kaynak türü</Label><select id="source-kind" name="kind" defaultValue="RSS" className="h-9 rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus:ring-2 focus:ring-ring/50"><option value="RSS">RSS / XML</option><option value="ICS">ICS takvimi</option></select></div>
-                  <div className="grid gap-2"><Label htmlFor="source-interval">Tarama sıklığı</Label><select id="source-interval" name="fetchIntervalMinutes" defaultValue="1440" className="h-9 rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus:ring-2 focus:ring-ring/50"><option value="360">6 saatte bir</option><option value="720">12 saatte bir</option><option value="1440">Günde bir</option><option value="10080">Haftada bir</option></select></div>
+                  <div className="grid gap-2"><Label htmlFor="source-interval">Tarama sıklığı</Label><select id="source-interval" name="fetchIntervalMinutes" defaultValue="1440" className="h-9 rounded-lg border border-input bg-transparent px-3 text-sm outline-none focus:ring-2 focus:ring-ring/50"><option value="1440">Günde bir</option><option value="10080">Haftada bir</option></select></div>
                 </div>
               </div>
               <DialogFooter className="mt-6"><Button type="button" variant="ghost" onClick={() => setOpen(false)}>Vazgeç</Button><Button type="submit" disabled={saving}>{saving && <LoaderCircle className="size-4 animate-spin" />}{saving ? "Kaydediliyor…" : "Kaynağı kaydet"}</Button></DialogFooter>
@@ -142,13 +143,23 @@ export function EventSourceHealth({
       ) : (
         <div className="mt-4 divide-y divide-[#e5eaf2]">
           {sources.map((source) => {
-            const healthy = source.status === "ACTIVE" && source.consecutiveFailures === 0;
+            const healthState = getEventSourceHealthState(source);
+            const healthy = healthState === "HEALTHY";
+            const healthLabel = healthState === "UNVERIFIED"
+              ? "Henüz doğrulanmadı"
+              : healthState === "DEGRADED"
+                ? "Hata veriyor"
+                : healthState === "STALE"
+                  ? "Güncel değil"
+                  : healthState === "INACTIVE"
+                    ? "Devre dışı"
+                    : "Sağlıklı";
             return (
               <article key={source.id} className="py-4 first:pt-0 last:pb-0">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                   <span className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg ${healthy ? "bg-[#e5f6ee] text-[#2d8a62]" : "bg-[#fff1e5] text-[#b56b2f]"}`}>{healthy ? <CheckCircle2 className="size-4" /> : <AlertTriangle className="size-4" />}</span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-extrabold text-[#273550]">{source.name}</h3><Badge variant="secondary">{source.universityName}</Badge><Badge variant="outline">{source.kind}</Badge><Badge variant={healthy ? "secondary" : "outline"}>{source.status}</Badge></div>
+                    <div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-extrabold text-[#273550]">{source.name}</h3><Badge variant="secondary">{source.universityName}</Badge><Badge variant="outline">{source.kind}</Badge><Badge variant={healthy ? "secondary" : "outline"}>{healthLabel}</Badge></div>
                     <a href={source.feedUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex max-w-full items-center gap-1 truncate text-[11px] font-semibold text-[#2457d6] hover:underline">{source.feedUrl}<ExternalLink className="size-3 shrink-0" /></a>
                     <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] font-semibold text-[#7b879c]"><span>Son başarı: {source.lastSuccessAt ? dateFormatter.format(new Date(source.lastSuccessAt)) : "Henüz yok"}</span><span>Sonraki tarama: {dateFormatter.format(new Date(source.nextFetchAt))}</span><span>{source.pendingCandidateCount} bekleyen aday</span></div>
                     {source.lastError && <p className="mt-2 rounded-lg bg-[#fff4e8] px-3 py-2 text-[10px] font-semibold leading-4 text-[#8a5d32]">{source.lastError}</p>}

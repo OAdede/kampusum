@@ -8,6 +8,7 @@ import { EventSourceHealth } from "@/components/moderation/event-source-health";
 import { ModerationQueue } from "@/components/moderation/moderation-queue";
 import { SuspendedUsers } from "@/components/moderation/suspended-users";
 import { getEventSourceHealth, getPendingEventCandidates } from "@/lib/event-moderation";
+import { getEventSourceHealthState } from "@/lib/event-moderation-types";
 import { getModerationQueue, getSuspendedUsers } from "@/lib/moderation";
 import {
   isCampusAdminViewer,
@@ -43,7 +44,7 @@ export default async function ModerationPage({
   ]);
 
   const unhealthySourceCount = eventSources.filter(
-    (source) => source.status !== "ACTIVE" || source.consecutiveFailures > 0,
+    (source) => getEventSourceHealthState(source) !== "HEALTHY",
   ).length;
 
   return (

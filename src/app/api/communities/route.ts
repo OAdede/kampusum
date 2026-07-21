@@ -1,4 +1,5 @@
 import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { recordAdminAuditEvent } from "@/lib/admin-audit";
 import { getCommunitiesPageData } from "@/lib/campus-data";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -34,18 +35,33 @@ export async function POST(request: Request) {
   if (!parsed.success) return parsed.response;
 
   try {
-    const community = await getPrisma().community.create({
-      data: {
+    const community = await getPrisma().$transaction(async (tx) => {
+      const created = await tx.community.create({
+        data: {
+          universityId: viewer.university.id,
+          createdById: viewer.id,
+          name: parsed.data.name,
+          description: parsed.data.description,
+          category: parsed.data.category,
+          coverColor: parsed.data.coverColor,
+          memberCount: 1,
+          members: { create: { userId: viewer.id, role: "LEAD" } },
+        },
+        select: { id: true, name: true, category: true, createdAt: true },
+      });
+      await recordAdminAuditEvent(tx, {
+        action: "COMMUNITY_CREATED",
+        actorId: viewer.id,
+        actorLabel: viewer.name,
+        title: "Yeni topluluk oluşturdu",
+        detail: `${created.category} · ${created.name}`,
+        subjectType: "COMMUNITY",
+        subjectId: created.id,
+        subjectLabel: created.name,
         universityId: viewer.university.id,
-        createdById: viewer.id,
-        name: parsed.data.name,
-        description: parsed.data.description,
-        category: parsed.data.category,
-        coverColor: parsed.data.coverColor,
-        memberCount: 1,
-        members: { create: { userId: viewer.id, role: "LEAD" } },
-      },
-      select: { id: true, name: true },
+        occurredAt: created.createdAt,
+      });
+      return created;
     });
     return noStoreJson({ success: true, data: community }, { status: 201 });
   } catch (error) {

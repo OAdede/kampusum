@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
-import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { recordAdminAuditEvent } from "@/lib/admin-audit";
+import { noStoreJson, parseJsonBody, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { entityIdSchema, eventInputSchema } from "@/lib/validators";
@@ -21,6 +22,10 @@ export async function PATCH(
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
   const parsed = await parseJsonBody(request, eventInputSchema);
   if (!parsed.success) return parsed.response;
+  const startsAt = new Date(parsed.data.startsAt);
+  if (startsAt.getTime() < Date.now() - 5 * 60_000) {
+    return noStoreJson({ error: "Etkinlik başlangıcı geçmişte olamaz." }, { status: 400 });
+  }
   if (!hasDatabaseConfig() || viewer.id === "demo-student") return noStoreJson({ success: true, demo: true });
 
   try {
@@ -46,12 +51,23 @@ export async function PATCH(
           organizer: parsed.data.organizer,
           category: parsed.data.category,
           location: parsed.data.location,
-          startsAt: new Date(parsed.data.startsAt),
+          startsAt,
           endsAt: parsed.data.endsAt ? new Date(parsed.data.endsAt) : null,
           capacity: parsed.data.capacity || null,
           coverColor: parsed.data.coverColor,
           tags: parsed.data.tags,
         },
+      });
+      await recordAdminAuditEvent(tx, {
+        action: "EVENT_UPDATED",
+        actorId: viewer.id,
+        actorLabel: viewer.name,
+        title: "Etkinliği güncelledi",
+        detail: parsed.data.title,
+        subjectType: "EVENT",
+        subjectId: eventId.data,
+        subjectLabel: parsed.data.title,
+        universityId: viewer.university.id,
       });
       const recipients = event.attendees.filter((attendee) => attendee.userId !== viewer.id);
       if (recipients.length) {
@@ -80,11 +96,13 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ eventId: string }> },
 ) {
   const viewer = await requireCampusViewer();
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   const eventId = await parseEventId(params);
   if (!eventId.success) return noStoreJson({ error: eventId.error.issues[0]?.message }, { status: 400 });
   const rateLimit = await checkRateLimit(`${viewer.id}:events:cancel`, 8, 60_000);
@@ -140,6 +158,18 @@ export async function DELETE(
           },
         });
       }
+      await recordAdminAuditEvent(tx, {
+        action: "EVENT_CANCELLED",
+        actorId: viewer.id,
+        actorLabel: viewer.name,
+        title: moderatorRemoval ? "Etkinliği yayından kaldırdı" : "Etkinliği iptal etti",
+        detail: event.title,
+        subjectType: "EVENT",
+        subjectId: eventId.data,
+        subjectLabel: event.title,
+        universityId: viewer.university.id,
+        occurredAt: cancelledAt,
+      });
     });
     revalidatePath("/dashboard");
     revalidatePath("/etkinlikler");

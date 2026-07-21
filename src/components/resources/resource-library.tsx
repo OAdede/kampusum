@@ -314,7 +314,7 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
           const isSaved = saved.has(resource.id);
           const isLink = resource.category === "Bağlantı";
           return (
-            <article key={resource.id} className="group rounded-[22px] border border-[#dfe5ef] bg-white p-5 shadow-[0_10px_35px_rgba(38,55,88,.04)] transition-transform hover:-translate-y-0.5">
+            <article id={`resource-${resource.id}`} key={resource.id} className="group scroll-mt-24 rounded-[22px] border border-[#dfe5ef] bg-white p-5 shadow-[0_10px_35px_rgba(38,55,88,.04)] transition-transform hover:-translate-y-0.5 target:ring-2 target:ring-[#2457d6]">
               <div className="flex items-start gap-4">
                 <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${isLink ? "bg-[#e5f6ee] text-[#2d8a62]" : "bg-[#e8efff] text-[#2457d6]"}`}>{isLink ? <Link2 className="size-5" /> : <FileText className="size-5" />}</span>
                 <div className="min-w-0 flex-1">

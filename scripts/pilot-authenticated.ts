@@ -293,6 +293,7 @@ async function runApiPilot(options: {
       headers: {
         Accept: path.startsWith("/api/") ? "application/json" : "text/html",
         "Content-Type": "application/json",
+        Origin: baseUrl,
         "X-Kampusum-E2E-User": userId,
         "X-Kampusum-E2E-Secret": secret,
       },

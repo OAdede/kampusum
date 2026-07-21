@@ -3,6 +3,7 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { Topbar } from "@/components/layout/topbar";
 import { getCampusSearchData, getNotificationData } from "@/lib/campus-data";
+import type { CampusSearchData } from "@/lib/campus-data";
 import { getCurrentViewer } from "@/lib/viewer";
 import { getUnreadMessageCount } from "@/lib/social-data";
 
@@ -13,10 +14,12 @@ export default async function CampusLayout({ children }: { children: React.React
   if (!viewer) redirect("/giris");
   if (viewer.accountStatus !== "ACTIVE") redirect("/hesap-kisitli");
   if (!viewer.onboardingCompleted || !viewer.university) redirect("/baslangic");
+  const emptySearchData: CampusSearchData = { people: [], resources: [], events: [], communities: [] };
+  const isAdmin = viewer.systemRole === "ADMIN";
   const [searchData, notificationData, unreadMessageCount] = await Promise.all([
-    getCampusSearchData(),
+    isAdmin ? Promise.resolve(emptySearchData) : getCampusSearchData(),
     getNotificationData(),
-    getUnreadMessageCount(viewer),
+    isAdmin ? Promise.resolve(0) : getUnreadMessageCount(viewer),
   ]);
 
   const rawDate = new Intl.DateTimeFormat("tr-TR", {

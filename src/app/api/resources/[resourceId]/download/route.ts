@@ -1,4 +1,4 @@
-import { noStoreJson, rateLimitedJson } from "@/lib/api";
+import { noStoreJson, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
 import { visibleContentScopeWhere } from "@/lib/content-scope";
 import { updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
@@ -7,11 +7,13 @@ import { entityIdSchema } from "@/lib/validators";
 import { requireCampusViewer } from "@/lib/viewer";
 
 export async function POST(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ resourceId: string }> },
 ) {
   const viewer = await requireCampusViewer();
   if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   const resourceId = entityIdSchema.safeParse((await params).resourceId);
   if (!resourceId.success) return noStoreJson({ error: resourceId.error.issues[0]?.message }, { status: 400 });
   const rateLimit = await checkRateLimit(`${viewer.id}:resources:download`, 90, 60_000);

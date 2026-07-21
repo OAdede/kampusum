@@ -51,7 +51,7 @@ export function EventsView({ events, initialRsvpIds }: EventsViewProps) {
         {shown.map((event) => {
           const fill = event.capacity ? Math.min(100, Math.round((event.attendeeCount / event.capacity) * 100)) : null;
           return (
-            <article key={event.id} className="overflow-hidden rounded-[24px] border border-[#dfe5ef] bg-white shadow-[0_12px_38px_rgba(38,55,88,.05)]">
+            <article id={`event-${event.id}`} key={event.id} className="scroll-mt-24 overflow-hidden rounded-[24px] border border-[#dfe5ef] bg-white shadow-[0_12px_38px_rgba(38,55,88,.05)] target:ring-2 target:ring-[#2457d6]">
               <div className={`relative min-h-40 p-5 ${accentClasses[event.accent]}`}>
                 <div className="flex flex-wrap gap-2"><span className="inline-flex rounded-full bg-white/18 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.13em] backdrop-blur">{event.category}</span>{event.scope === "GLOBAL" && <span className="inline-flex rounded-full bg-white/85 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.13em] text-[#13213c]">Tüm Kampüsler</span>}</div>
                 {event.cancelled && <span className="absolute right-5 top-5 rounded-full bg-white px-2.5 py-1 text-[10px] font-extrabold text-[#a34d45]">İPTAL</span>}

@@ -1,4 +1,5 @@
 import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { recordAdminAuditEvent } from "@/lib/admin-audit";
 import { updateDemoState } from "@/lib/demo-store";
 import type { FeedPost } from "@/lib/mock-data";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
               purpose: "POST_IMAGE",
             })
           : null;
-        return tx.post.create({
+        const post = await tx.post.create({
           data: {
             authorId: viewer.id,
             universityId: viewer.university.id,
@@ -40,6 +41,19 @@ export async function POST(request: Request) {
           },
           select: { id: true, createdAt: true },
         });
+        await recordAdminAuditEvent(tx, {
+          action: "POST_CREATED",
+          actorId: viewer.id,
+          actorLabel: viewer.name,
+          title: "Yeni paylaşım yaptı",
+          detail: `${postData.type} · Yerel`,
+          subjectType: "POST",
+          subjectId: post.id,
+          subjectLabel: "Paylaşım",
+          universityId: viewer.university.id,
+          occurredAt: post.createdAt,
+        });
+        return post;
       });
       return noStoreJson({ success: true, data: created }, { status: 201 });
     }

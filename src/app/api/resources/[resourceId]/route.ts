@@ -1,4 +1,5 @@
-import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { noStoreJson, parseJsonBody, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
+import { recordAdminAuditEvent } from "@/lib/admin-audit";
 import { updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -35,15 +36,28 @@ export async function PATCH(
       if (!resource.fileUrl && !data.url && !resource.url) {
         return noStoreJson({ error: "Kaynak için dosya veya bağlantı gerekli." }, { status: 400 });
       }
-      await getPrisma().resource.update({
-        where: { id: resourceId.data },
-        data: {
-          ...data,
-          courseCode: data.courseCode || null,
-          description: data.description || null,
-          url: data.url || resource.url,
-          rightsConfirmedAt: rightsConfirmed ? new Date() : undefined,
-        },
+      await getPrisma().$transaction(async (tx) => {
+        await tx.resource.update({
+          where: { id: resourceId.data },
+          data: {
+            ...data,
+            courseCode: data.courseCode || null,
+            description: data.description || null,
+            url: data.url || resource.url,
+            rightsConfirmedAt: rightsConfirmed ? new Date() : undefined,
+          },
+        });
+        await recordAdminAuditEvent(tx, {
+          action: "RESOURCE_UPDATED",
+          actorId: viewer.id,
+          actorLabel: viewer.name,
+          title: "Kaynağını düzenledi",
+          detail: parsed.data.category,
+          subjectType: "RESOURCE",
+          subjectId: resourceId.data,
+          subjectLabel: parsed.data.title,
+          universityId: viewer.university.id,
+        });
       });
     } else {
       const found = await updateDemoState((state) => {
@@ -66,11 +80,13 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ resourceId: string }> },
 ) {
   const viewer = await requireCampusViewer();
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   const resourceId = await parseResourceId(params);
   if (!resourceId.success) return noStoreJson({ error: resourceId.error.issues[0]?.message }, { status: 400 });
   const rateLimit = await checkRateLimit(`${viewer.id}:resources:delete`, 10, 60_000);
@@ -80,7 +96,7 @@ export async function DELETE(
     if (hasDatabaseConfig() && viewer.id !== "demo-student") {
       const resource = await getPrisma().resource.findFirst({
         where: { id: resourceId.data, universityId: viewer.university.id, status: "ACTIVE" },
-        select: { ownerId: true, storedObjectId: true },
+        select: { ownerId: true, storedObjectId: true, title: true },
       });
       if (!resource) return noStoreJson({ error: "Kaynak bulunamadı." }, { status: 404 });
       const isModerator = viewer.systemRole !== "STUDENT";
@@ -101,6 +117,17 @@ export async function DELETE(
             },
           });
         }
+        await recordAdminAuditEvent(tx, {
+          action: "RESOURCE_REMOVED",
+          actorId: viewer.id,
+          actorLabel: viewer.name,
+          title: isModerator && resource.ownerId !== viewer.id ? "Kaynağı moderasyonla kaldırdı" : "Kaynağını kaldırdı",
+          detail: resource.title,
+          subjectType: "RESOURCE",
+          subjectId: resourceId.data,
+          subjectLabel: resource.title,
+          universityId: viewer.university.id,
+        });
       });
     } else {
       const found = await updateDemoState((state) => {

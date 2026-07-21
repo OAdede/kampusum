@@ -1,4 +1,5 @@
-import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { noStoreJson, parseJsonBody, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
+import { recordAdminAuditEvent } from "@/lib/admin-audit";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { communityInputSchema, entityIdSchema } from "@/lib/validators";
@@ -29,7 +30,20 @@ export async function PATCH(
     });
     if (!community) return noStoreJson({ error: "Topluluk bulunamadı." }, { status: 404 });
     if (community.createdById !== viewer.id) return noStoreJson({ error: "Yalnızca kurduğun topluluğu düzenleyebilirsin." }, { status: 403 });
-    await getPrisma().community.update({ where: { id: communityId.data }, data: parsed.data });
+    await getPrisma().$transaction(async (tx) => {
+      await tx.community.update({ where: { id: communityId.data }, data: parsed.data });
+      await recordAdminAuditEvent(tx, {
+        action: "COMMUNITY_UPDATED",
+        actorId: viewer.id,
+        actorLabel: viewer.name,
+        title: "Topluluğunu güncelledi",
+        detail: parsed.data.name,
+        subjectType: "COMMUNITY",
+        subjectId: communityId.data,
+        subjectLabel: parsed.data.name,
+        universityId: viewer.university.id,
+      });
+    });
     return noStoreJson({ success: true });
   } catch (error) {
     const duplicate = error instanceof Error && error.message.includes("Unique constraint");
@@ -40,11 +54,13 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ communityId: string }> },
 ) {
   const viewer = await requireCampusViewer();
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   const communityId = await parseCommunityId(params);
   if (!communityId.success) return noStoreJson({ error: communityId.error.issues[0]?.message }, { status: 400 });
   const rateLimit = await checkRateLimit(`${viewer.id}:communities:delete`, 6, 60_000);
@@ -94,6 +110,17 @@ export async function DELETE(
           },
         });
       }
+      await recordAdminAuditEvent(tx, {
+        action: "COMMUNITY_REMOVED",
+        actorId: viewer.id,
+        actorLabel: viewer.name,
+        title: isModerator && community.createdById !== viewer.id ? "Topluluğu moderasyonla kaldırdı" : "Topluluğunu kapattı",
+        detail: community.name,
+        subjectType: "COMMUNITY",
+        subjectId: communityId.data,
+        subjectLabel: community.name,
+        universityId: viewer.university.id,
+      });
     });
     return noStoreJson({ success: true });
   } catch (error) {

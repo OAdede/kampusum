@@ -1,5 +1,6 @@
 import "server-only";
 
+import { recordAdminAuditEvent } from "@/lib/admin-audit";
 import { getPrisma } from "@/lib/prisma";
 
 type ReviewEventCandidateInput = {
@@ -34,6 +35,9 @@ export async function reviewEventCandidate(input: ReviewEventCandidateInput) {
     }
 
     const reviewedAt = new Date();
+    if (input.action === "APPROVE" && candidate.startsAt < reviewedAt) {
+      throw new EventCandidateReviewError("Tarihi geçmiş bir etkinlik yayınlanamaz.", 409);
+    }
     const claimed = await tx.eventCandidate.updateMany({
       where: { id: candidate.id, status: "PENDING_REVIEW" },
       data: {
@@ -88,7 +92,21 @@ export async function reviewEventCandidate(input: ReviewEventCandidateInput) {
         coverColor: "blue",
         tags: ["Resmî kaynak"],
       },
-      select: { id: true },
+      select: { id: true, title: true, createdAt: true },
+    });
+
+    await recordAdminAuditEvent(tx, {
+      action: "EVENT_CREATED",
+      actorId: input.reviewerId,
+      actorLabel: "Kampüsüm yöneticisi",
+      title: "Resmî etkinlik adayını yayınladı",
+      detail: event.title,
+      subjectType: "EVENT",
+      subjectId: event.id,
+      subjectLabel: event.title,
+      universityId: candidate.universityId,
+      occurredAt: event.createdAt,
+      metadata: { origin: "OFFICIAL_IMPORT", candidateId: candidate.id },
     });
 
     return { status: "APPROVED" as const, candidateId: candidate.id, eventId: event.id };

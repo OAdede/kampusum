@@ -1,5 +1,5 @@
 import { isDemoModeEnabled } from "@/auth";
-import { noStoreJson, rateLimitedJson } from "@/lib/api";
+import { noStoreJson, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
 import { saveDemoFile } from "@/lib/demo-store";
 import { FILE_CONSTRAINTS, validateFileContent, validateFileMetadata } from "@/lib/file-validation";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
@@ -34,6 +34,8 @@ export async function POST(request: Request) {
   if (!(file instanceof File)) {
     return noStoreJson({ error: "Bir dosya seçin." }, { status: 400 });
   }
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   if (purpose !== "POST_IMAGE" && purpose !== "RESOURCE") {
     return noStoreJson({ error: "Dosya kullanım amacı geçersiz." }, { status: 400 });
   }

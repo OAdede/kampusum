@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getDemoState } from "@/lib/demo-store";
+import { visibleContentScopeWhere } from "@/lib/content-scope";
 import { getHybridPostPage } from "@/lib/hybrid-content";
 import {
   campusEvents,
@@ -166,13 +167,23 @@ export async function getEventsPageData(): Promise<{
   const [events, rsvps] = await Promise.all([
     prisma.event.findMany({
       where: {
-        OR: [
-          { scope: "LOCAL", universityId: viewer.university.id },
-          { scope: "GLOBAL", universityId: null },
+        AND: [
+          {
+            OR: [
+              { scope: "LOCAL", universityId: viewer.university.id },
+              { scope: "GLOBAL", universityId: null },
+            ],
+          },
+          {
+            OR: [
+              { endsAt: { gte: new Date() } },
+              { endsAt: null, startsAt: { gte: new Date() } },
+            ],
+          },
         ],
         status: "ACTIVE",
         publicationStatus: "PUBLISHED",
-        startsAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+        cancelledAt: null,
       },
       orderBy: { startsAt: "asc" },
       take: 50,
@@ -185,14 +196,14 @@ export async function getEventsPageData(): Promise<{
     events: events.map((event) => ({
       id: event.id,
       createdById: event.createdById || undefined,
-      day: new Intl.DateTimeFormat("tr-TR", { day: "2-digit" }).format(event.startsAt),
-      month: new Intl.DateTimeFormat("tr-TR", { month: "short" })
+      day: new Intl.DateTimeFormat("tr-TR", { day: "2-digit", timeZone: "Europe/Istanbul" }).format(event.startsAt),
+      month: new Intl.DateTimeFormat("tr-TR", { month: "short", timeZone: "Europe/Istanbul" })
         .format(event.startsAt)
         .replace(".", "")
         .toLocaleUpperCase("tr-TR"),
       title: event.title,
       organizer: event.organizer,
-      time: new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" }).format(event.startsAt),
+      time: new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }).format(event.startsAt),
       location: event.location,
       category: event.category,
       attendeeCount: event._count.attendees,
@@ -352,7 +363,7 @@ export async function getCampusStarterPresence(): Promise<{
   const prisma = getPrisma();
   const [communityCount, resourceCount] = await Promise.all([
     prisma.community.count({
-      where: { universityId: viewer.university.id, status: "ACTIVE" },
+      where: { status: "ACTIVE", ...visibleContentScopeWhere(viewer.university.id) },
     }),
     prisma.resource.count({
       where: { universityId: viewer.university.id, status: "ACTIVE" },
@@ -384,8 +395,8 @@ export async function getScheduleEntries(): Promise<ScheduleEntry[]> {
 
   return items.map((item, index) => ({
     id: item.id,
-    time: new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" }).format(item.startsAt),
-    endTime: new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" }).format(item.endsAt),
+    time: new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }).format(item.startsAt),
+    endTime: new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }).format(item.endsAt),
     title: item.title,
     code: item.code || undefined,
     location: item.location,
@@ -436,14 +447,14 @@ export async function getCampusSearchData(): Promise<CampusSearchData> {
       select: { id: true, name: true, department: true, headline: true },
     }),
     prisma.resource.findMany({
-      where: { universityId: viewer.university.id, status: "ACTIVE" },
+      where: { status: "ACTIVE", ...visibleContentScopeWhere(viewer.university.id) },
       orderBy: { createdAt: "desc" },
       take: 12,
       select: { id: true, title: true, courseCode: true, category: true },
     }),
     prisma.event.findMany({
       where: {
-        universityId: viewer.university.id,
+        ...visibleContentScopeWhere(viewer.university.id),
         status: "ACTIVE",
         cancelledAt: null,
         startsAt: { gte: new Date() },
@@ -471,19 +482,19 @@ export async function getCampusSearchData(): Promise<CampusSearchData> {
       id: item.id,
       label: item.title,
       detail: `${item.courseCode || "GENEL"} · ${categoryLabels[item.category] || "Bağlantı"}`,
-      href: "/kaynaklar",
+      href: `/kaynaklar#resource-${encodeURIComponent(item.id)}`,
     })),
     events: events.map((item) => ({
       id: item.id,
       label: item.title,
-      detail: `${new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" }).format(item.startsAt)} · ${item.location}`,
-      href: "/etkinlikler",
+      detail: `${new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", timeZone: "Europe/Istanbul" }).format(item.startsAt)} · ${item.location}`,
+      href: `/etkinlikler#event-${encodeURIComponent(item.id)}`,
     })),
     communities: campusCommunities.map((item) => ({
       id: item.id,
       label: item.name,
       detail: `${item.category} · ${item.memberCount} üye`,
-      href: "/topluluklar",
+      href: `/topluluklar#community-${encodeURIComponent(item.id)}`,
     })),
   };
 }

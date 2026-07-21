@@ -17,7 +17,7 @@ export async function getPendingEventCandidates(
     where: {
       ...(universityId ? { universityId } : {}),
       status: "PENDING_REVIEW",
-      startsAt: { gte: new Date(Date.now() - 24 * 60 * 60_000) },
+      startsAt: { gte: new Date() },
     },
     orderBy: [{ startsAt: "asc" }, { detectedAt: "asc" }],
     take: 100,
@@ -52,7 +52,7 @@ export async function getEventSourceHealth(
 ): Promise<EventSourceHealthItem[]> {
   if (!hasDatabaseConfig() || viewer.id === "demo-student" || viewer.systemRole !== "ADMIN") return [];
   const universityId = requestedUniversityId;
-  const activeCandidateCutoff = new Date(Date.now() - 24 * 60 * 60_000);
+  const activeCandidateCutoff = new Date();
 
   const sources = await getPrisma().eventSource.findMany({
     where: universityId ? { universityId } : {},
@@ -65,6 +65,7 @@ export async function getEventSourceHealth(
       status: true,
       nextFetchAt: true,
       lastSuccessAt: true,
+      fetchIntervalMinutes: true,
       consecutiveFailures: true,
       lastError: true,
       universityId: true,
@@ -89,6 +90,7 @@ export async function getEventSourceHealth(
     status: source.status,
     nextFetchAt: source.nextFetchAt.toISOString(),
     lastSuccessAt: source.lastSuccessAt?.toISOString() ?? null,
+    fetchIntervalMinutes: source.fetchIntervalMinutes,
     consecutiveFailures: source.consecutiveFailures,
     lastError: source.lastError,
     pendingCandidateCount: source._count.candidates,
