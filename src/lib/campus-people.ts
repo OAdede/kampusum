@@ -97,6 +97,7 @@ export async function getCampusPeople(): Promise<CampusPerson[]> {
   const users = await getPrisma().user.findMany({
     where: {
       id: { not: viewer.id },
+      role: { not: "ADMIN" },
       universityId: viewer.university.id,
       accountStatus: "ACTIVE",
       onboardingCompletedAt: { not: null },
@@ -172,6 +173,7 @@ export async function getCampusPersonProfile(userId: string): Promise<CampusPers
   const [user, connection] = await Promise.all([prisma.user.findFirst({
     where: {
       id: userId,
+      role: { not: "ADMIN" },
       universityId: viewer.university.id,
       accountStatus: "ACTIVE",
       onboardingCompletedAt: { not: null },

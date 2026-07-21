@@ -246,6 +246,7 @@ export function Topbar({ viewer, dateLabel, searchData, notificationData, unread
                   <Link href="/baglantilar" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Bağlantılarım</Link>
                   <Link href="/mesajlar" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Mesajlarım</Link>
                   <Link href="/etkinlikler" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Etkinlikleri keşfet</Link>
+                  <Link href="/topluluklar" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Toplulukları keşfet</Link>
                   <Link href="/kaynaklar" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Ders kaynaklarını aç</Link>
                 </>}
                 <Link href="/profil" className="rounded-xl border border-[#e1e6ee] bg-white px-4 py-3 text-xs font-extrabold text-[#33405a]">Profilime git</Link>

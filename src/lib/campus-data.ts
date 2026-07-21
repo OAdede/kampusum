@@ -436,6 +436,7 @@ export async function getCampusSearchData(): Promise<CampusSearchData> {
     prisma.user.findMany({
       where: {
         id: { not: viewer.id },
+        role: { not: "ADMIN" },
         universityId: viewer.university.id,
         accountStatus: "ACTIVE",
         onboardingCompletedAt: { not: null },
