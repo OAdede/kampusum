@@ -34,6 +34,10 @@ async function changeBlock(userIdValue: string, blocked: boolean) {
     if (!target) return noStoreJson({ error: "Kullanıcı bulunamadı." }, { status: 404 });
     const prisma = getPrisma();
     if (blocked) {
+      // Both sides of the connection are the only holders of these notification
+      // rows; scope every cleanup to that participant pair so we never delete a
+      // bystander's notifications that merely happen to share an href.
+      const participantIds = [viewer.id, userId.data];
       await prisma.$transaction(async (tx) => {
         const connection = await tx.connection.findUnique({
           where: { pairKey: connectionPairKey(viewer.id, userId.data) },
@@ -44,9 +48,18 @@ async function changeBlock(userIdValue: string, blocked: boolean) {
           create: { blockerId: viewer.id, blockedId: userId.data },
           update: {},
         });
-        if (connection?.conversation) await tx.notification.deleteMany({ where: { href: `/mesajlar/${connection.conversation.id}` } });
+        if (connection?.conversation) {
+          await tx.notification.deleteMany({
+            where: { userId: { in: participantIds }, href: `/mesajlar/${connection.conversation.id}` },
+          });
+        }
         if (connection) {
-          await tx.notification.deleteMany({ where: { OR: [{ dedupeKey: `connection-request:${connection.id}` }, { dedupeKey: `connection-accepted:${connection.id}` }] } });
+          await tx.notification.deleteMany({
+            where: {
+              userId: { in: participantIds },
+              OR: [{ dedupeKey: `connection-request:${connection.id}` }, { dedupeKey: `connection-accepted:${connection.id}` }],
+            },
+          });
           await tx.connection.delete({ where: { id: connection.id } });
         }
       });

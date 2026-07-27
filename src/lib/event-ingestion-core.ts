@@ -222,6 +222,45 @@ export function eventFingerprint(universityId: string, event: Pick<ParsedEvent, 
   return createHash("sha256").update(source).digest("hex");
 }
 
+// Expand any valid IPv6 literal (compressed, full, or with a trailing dotted
+// IPv4 tail) into its eight 16-bit hextets. Returns null when the text is not a
+// well-formed IPv6 address; callers treat null conservatively as private.
+function parseIpv6Hextets(host: string): number[] | null {
+  const halves = host.split("::");
+  if (halves.length > 2) return null;
+
+  const toGroups = (segment: string): number[] | null => {
+    if (segment === "") return [];
+    const groups: number[] = [];
+    const tokens = segment.split(":");
+    for (let index = 0; index < tokens.length; index += 1) {
+      const token = tokens[index];
+      if (token.includes(".")) {
+        // A dotted IPv4 tail is only legal as the final group.
+        if (index !== tokens.length - 1) return null;
+        const octets = token.split(".");
+        if (octets.length !== 4) return null;
+        const numeric = octets.map((octet) => Number(octet));
+        if (numeric.some((value) => !Number.isInteger(value) || value < 0 || value > 255)) return null;
+        groups.push((numeric[0] << 8) | numeric[1], (numeric[2] << 8) | numeric[3]);
+      } else {
+        if (!/^[0-9a-f]{1,4}$/.test(token)) return null;
+        groups.push(Number.parseInt(token, 16));
+      }
+    }
+    return groups;
+  };
+
+  const head = toGroups(halves[0]);
+  const tail = halves.length === 2 ? toGroups(halves[1]) : [];
+  if (!head || !tail) return null;
+
+  if (halves.length === 1) return head.length === 8 ? head : null;
+  const missing = 8 - head.length - tail.length;
+  if (missing < 1) return null;
+  return [...head, ...new Array<number>(missing).fill(0), ...tail];
+}
+
 export function isPrivateNetworkAddress(value: string): boolean {
   const host = value.replace(/^\[|\]$/g, "").toLowerCase();
   if (isIP(host) === 4) {
@@ -234,10 +273,28 @@ export function isPrivateNetworkAddress(value: string): boolean {
       (a === 198 && (b === 18 || b === 19));
   }
   if (isIP(host) === 6) {
-    const mappedV4 = host.match(/::ffff:(\d+\.\d+\.\d+\.\d+)$/)?.[1];
-    if (mappedV4) return isPrivateNetworkAddress(mappedV4);
-    return host === "::" || host === "::1" || host.startsWith("fc") || host.startsWith("fd") ||
-      /^fe[89ab]/.test(host) || host.startsWith("ff") || host.startsWith("2001:db8:");
+    const hextets = parseIpv6Hextets(host);
+    if (!hextets) return true;
+
+    // IPv4-mapped (::ffff:0:0/96) and IPv4-compatible (::/96, incl. :: and ::1)
+    // addresses embed an IPv4 address in the low 32 bits regardless of whether
+    // the text used dotted-quad or hex groups. Reduce to that IPv4 and reuse the
+    // IPv4 rules so hex forms like ::ffff:a9fe:a9fe cannot bypass the check.
+    const embedsIpv4 =
+      hextets[0] === 0 && hextets[1] === 0 && hextets[2] === 0 &&
+      hextets[3] === 0 && hextets[4] === 0 &&
+      (hextets[5] === 0 || hextets[5] === 0xffff);
+    if (embedsIpv4) {
+      const mapped = [hextets[6] >> 8, hextets[6] & 0xff, hextets[7] >> 8, hextets[7] & 0xff].join(".");
+      return isPrivateNetworkAddress(mapped);
+    }
+
+    return (
+      (hextets[0] & 0xfe00) === 0xfc00 || // fc00::/7 unique local
+      (hextets[0] & 0xffc0) === 0xfe80 || // fe80::/10 link-local
+      (hextets[0] & 0xff00) === 0xff00 || // ff00::/8 multicast
+      (hextets[0] === 0x2001 && hextets[1] === 0x0db8) // 2001:db8::/32 documentation
+    );
   }
   return host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local");
 }

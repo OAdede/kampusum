@@ -1,6 +1,7 @@
 import { noStoreJson, parseJsonBody, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
 import { recordAdminAuditEvent } from "@/lib/admin-audit";
 import { requireCampusModeratorViewer } from "@/lib/access-control";
+import { evidenceAuthorScopeWhere } from "@/lib/moderation-core";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { revokeStoredObject } from "@/lib/stored-objects";
@@ -98,8 +99,20 @@ export async function PATCH(request: Request) {
     subjectExists = Boolean(owner);
   }
 
+  // Evidence snapshots survive content deletion, so they are the only way to
+  // resolve an owner for a subject row that is gone. The author id inside a
+  // snapshot is not tenant-checked at capture time (GLOBAL content and later
+  // campus changes can point outside the report's university), so re-apply the
+  // same scope the live subject lookups use: a non-admin moderator may only act
+  // on an account inside the report's own university.
   if (!owner && report.evidence?.authorId) {
-    owner = await prisma.user.findUnique({ where: { id: report.evidence.authorId }, select: { id: true, role: true } });
+    owner = await prisma.user.findFirst({
+      where: {
+        id: report.evidence.authorId,
+        ...evidenceAuthorScopeWhere(reportUniversityId, viewer.systemRole === "ADMIN"),
+      },
+      select: { id: true, role: true },
+    });
   }
 
   if (!owner && parsed.data.action !== "DISMISS") {
@@ -184,6 +197,10 @@ export async function PATCH(request: Request) {
             suspensionReason: parsed.data.notes,
           },
         });
+        // Revoke every live database session in the same transaction as the
+        // status change so the suspension takes effect on the owner's next
+        // request instead of lasting until their current cookie expires.
+        await tx.session.deleteMany({ where: { userId: ownerId } });
       }
 
       await tx.contentReport.update({

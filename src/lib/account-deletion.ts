@@ -60,6 +60,13 @@ export async function requestAccountDeletion(viewer: OnboardedViewer) {
       if (transitioned.count !== 1) throw new Error("Account deletion state changed concurrently.");
     }
 
+    // Revoke any live database sessions in the same transaction that moves the
+    // account to DELETION_PENDING, so a pending-deletion account cannot keep
+    // acting through an existing cookie before the background job runs. Runs
+    // unconditionally (including re-requests) and stays idempotent; FINALIZE
+    // deletes sessions again for accounts that authenticate in the interim.
+    await tx.session.deleteMany({ where: { userId: viewer.id } });
+
     const existingRequest = await tx.accountDeletionRequest.findUnique({
       where: { userId: viewer.id },
       select: { id: true, state: true, requestedAt: true },

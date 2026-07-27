@@ -1,6 +1,13 @@
 import "server-only";
 
 import type { CampusAdminViewer } from "@/lib/access-control";
+import {
+  campusRoleLabel,
+  initials,
+  postKind,
+  postTone,
+  relativeTime,
+} from "@/lib/campus-format-core";
 import type { FeedPost } from "@/lib/mock-data";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 
@@ -18,50 +25,6 @@ export interface AdminCampusFeedPreview {
   globalPostCount: number;
 }
 
-function initials(name: string): string {
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toLocaleUpperCase("tr-TR"))
-    .join("");
-}
-
-function relativeTime(date: Date): string {
-  const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60_000));
-  if (minutes < 1) return "Şimdi";
-  if (minutes < 60) return `${minutes} dk önce`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} sa önce`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days} gün önce`;
-  return new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" }).format(date);
-}
-
-function postKind(type: string): FeedPost["kind"] {
-  if (type === "QUESTION") return "Soru";
-  if (type === "RESOURCE") return "Kaynak";
-  if (type === "ANNOUNCEMENT") return "Duyuru";
-  return undefined;
-}
-
-function postTone(type: string): FeedPost["tone"] {
-  if (type === "QUESTION") return "saffron";
-  if (type === "RESOURCE") return "mint";
-  if (type === "ANNOUNCEMENT") return "blue";
-  return "violet";
-}
-
-function campusRoleLabel(
-  campusRole: "STUDENT" | "GRADUATE" | "STAFF",
-  graduationYear: number | null,
-): string {
-  if (campusRole === "STAFF") return "Akademik / idari personel";
-  if (!graduationYear) return campusRole === "GRADUATE" ? "Mezun" : "Öğrenci";
-  return campusRole === "GRADUATE"
-    ? `${graduationYear} mezunu`
-    : `${graduationYear} hedef mezuniyet`;
-}
 
 export async function getAdminCampusFeedPreview(
   viewer: CampusAdminViewer,
@@ -146,7 +109,11 @@ export async function getAdminCampusFeedPreview(
         ? `Tüm Kampüsler · ${post.sourceName || "Kampüsüm Ekibi"}`
         : [
             post.author.department,
-            campusRoleLabel(post.author.campusRole, post.author.graduationYear),
+            campusRoleLabel(
+              post.author.campusRole,
+              post.author.graduationYear,
+              post.author.campusMembershipStatus,
+            ),
           ]
             .filter(Boolean)
             .join(" · ");

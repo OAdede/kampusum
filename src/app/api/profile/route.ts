@@ -56,6 +56,15 @@ export async function DELETE(request: Request) {
   if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
   const untrusted = rejectUntrustedMutation(request);
   if (untrusted) return untrusted;
+  // Presentation accounts are shared credentials, so self-deletion would take
+  // the account away from every other presenter. The profile UI hides the
+  // control; this is the authorization that actually enforces it.
+  if (viewer.isDemoStudent) {
+    return noStoreJson(
+      { error: "Tanıtım hesabı silinemez. Bu hesap sunum ve test için ortak kullanılır." },
+      { status: 403 },
+    );
+  }
   const rateLimit = await checkRateLimit(`${viewer.id}:profile:delete`, 3, 60 * 60_000);
   if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
 

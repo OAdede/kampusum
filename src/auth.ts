@@ -11,6 +11,13 @@ export function isLinkedInConfigured(): boolean {
   );
 }
 
+// An Auth.js session can exist without the LinkedIn provider being configured:
+// the restricted demo-student login issues a database session directly. Session
+// resolution must therefore key off AUTH_SECRET, not the OAuth credentials.
+export function isAuthSessionConfigured(): boolean {
+  return Boolean(process.env.AUTH_SECRET);
+}
+
 export function isDemoModeEnabled(): boolean {
   return (
     process.env.NODE_ENV !== "production" &&
@@ -21,7 +28,7 @@ export function isDemoModeEnabled(): boolean {
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: hasDatabaseConfig() ? createLazyPrismaAdapter() : undefined,
   session: { strategy: hasDatabaseConfig() ? "database" : "jwt" },
-  pages: { signIn: "/giris" },
+  pages: { signIn: "/giris", error: "/giris" },
   providers: [LinkedIn],
   trustHost: true,
   callbacks: {

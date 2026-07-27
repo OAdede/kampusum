@@ -11,6 +11,7 @@ import {
   UserPlus,
   UserRoundMinus,
   UsersRound,
+  Eye,
   Trash2,
 } from "lucide-react";
 import type {
@@ -110,6 +111,11 @@ const kindConfig: Record<
     label: "Moderasyon",
     icon: ShieldAlert,
     markerClassName: "bg-[#13213c] text-white",
+  },
+  ADMIN_STUDENT_PREVIEW: {
+    label: "Öğrenci önizlemesi",
+    icon: Eye,
+    markerClassName: "bg-[#f5b942] text-[#382a06]",
   },
 };
 

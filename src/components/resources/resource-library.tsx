@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useRef, useState } from "react";
+import { FormEvent, useDeferredValue, useMemo, useRef, useState } from "react";
 import {
   Bookmark,
   BookOpenText,
@@ -33,6 +33,7 @@ import { useResourceUpload } from "@/hooks/use-resource-upload";
 import type { ResourceItem } from "@/lib/mock-data";
 import { ReportButton } from "@/components/moderation/report-button";
 import { ManageResourceActions } from "@/components/resources/manage-resource-actions";
+import { useConsumedOpenFlag } from "@/hooks/use-consumed-open-flag";
 
 const filters = ["Tümü", "Ders notu", "Sunum", "Çıkmış soru", "Bağlantı"];
 const categoryMap = {
@@ -81,6 +82,7 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("Tümü");
   const [open, setOpen] = useState(initialOpen);
+  useConsumedOpenFlag("yeni", initialOpen);
   const [form, setForm] = useState<ResourceFormState>(initialForm);
   const [file, setFile] = useState<File | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -89,16 +91,18 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
   const { items: saved, toggle: toggleSaved } = usePersistentSet("kampusum-resources", savedIds);
   const { upload, isUploading, progress } = useResourceUpload();
   const isAdminPreview = useAdminPreview();
+  // Keep the search field responsive; defer the list re-filter behind typing.
+  const deferredQuery = useDeferredValue(query);
 
   const shown = useMemo(() => {
-    const normalized = query.toLocaleLowerCase("tr-TR");
+    const normalized = deferredQuery.toLocaleLowerCase("tr-TR");
     return resources.filter((resource) => {
       const matchesFilter = filter === "Tümü" || resource.category === filter;
       const matchesScope = scopeFilter === "ALL" || (resource.scope || "LOCAL") === scopeFilter;
       const haystack = `${resource.title} ${resource.courseCode} ${resource.author} ${resource.tags.join(" ")}`.toLocaleLowerCase("tr-TR");
       return matchesFilter && matchesScope && haystack.includes(normalized);
     });
-  }, [filter, query, resources, scopeFilter]);
+  }, [filter, deferredQuery, resources, scopeFilter]);
 
   const resetDialog = (nextOpen: boolean) => {
     if (isAdminPreview && nextOpen) return;
@@ -207,7 +211,7 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!file && !form.url.trim()) {
-      toast.error("Bir dosya veya bağlantı ekleyin.");
+      toast.error("Bir dosya veya bağlantı ekle.");
       return;
     }
 
@@ -300,18 +304,26 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
         <Button disabled={isAdminPreview} title={isAdminPreview ? "Öğrenci önizlemesi salt okunurdur" : undefined} onClick={() => setOpen(true)} className="h-11 rounded-xl px-4 text-xs font-extrabold"><Plus className="size-4" />{isAdminPreview ? "Salt okunur" : "Kaynak paylaş"}</Button>
       </div>
 
-      <div className="mb-5 flex flex-wrap gap-2">
-        {([
-          { value: "ALL", label: "Tümü" },
-          { value: "LOCAL", label: "Kampüsüm" },
-          { value: "GLOBAL", label: "Tüm Kampüsler" },
-        ] as const).map((option) => (
-          <Button key={option.value} variant={scopeFilter === option.value ? "default" : "outline"} size="sm" onClick={() => setScopeFilter(option.value)} aria-pressed={scopeFilter === option.value} className="h-9 rounded-xl px-3.5 text-[11px] font-extrabold">{option.label}</Button>
-        ))}
-        <span className="mx-1 hidden h-9 w-px bg-[#dfe5ef] sm:block" aria-hidden="true" />
-        {filters.map((item) => (
-          <Button key={item} variant={filter === item ? "default" : "outline"} size="sm" onClick={() => setFilter(item)} className="h-9 rounded-xl px-3.5 text-[11px] font-extrabold">{item}</Button>
-        ))}
+      {/* Two filter axes used to sit in one row, each starting with a button
+          labelled "Tümü" — visually identical, different meaning. Each axis is
+          now a named group so the label reads as "Kapsam: Tümü" / "Tür: Tümü". */}
+      <div className="mb-5 grid gap-2">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Kaynak kapsamı">
+          <span className="self-center font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-[#7b879c]">Kapsam</span>
+          {([
+            { value: "ALL", label: "Tümü" },
+            { value: "LOCAL", label: "Kampüsüm" },
+            { value: "GLOBAL", label: "Tüm Kampüsler" },
+          ] as const).map((option) => (
+            <Button key={option.value} variant={scopeFilter === option.value ? "default" : "outline"} size="sm" onClick={() => setScopeFilter(option.value)} aria-pressed={scopeFilter === option.value} className="h-9 rounded-xl px-3.5 text-[11px] font-extrabold">{option.label}</Button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Kaynak türü">
+          <span className="self-center font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-[#7b879c]">Tür</span>
+          {filters.map((item) => (
+            <Button key={item} variant={filter === item ? "default" : "outline"} size="sm" onClick={() => setFilter(item)} aria-pressed={filter === item} className="h-9 rounded-xl px-3.5 text-[11px] font-extrabold">{item}</Button>
+          ))}
+        </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -366,10 +378,12 @@ export function ResourceLibrary({ initialOpen = false, initialResources, initial
               <div className="grid gap-2"><Label htmlFor="resource-url">Bağlantı <span className="font-normal text-muted-foreground">(isteğe bağlı)</span></Label><Input id="resource-url" type="url" value={form.url} onChange={(event) => setForm((current) => ({ ...current, url: event.target.value }))} placeholder="https://" /></div>
 
               <div>
-                <Label>Dosya</Label>
-                <button type="button" onClick={() => fileInputRef.current?.click()} className="mt-2 flex w-full flex-col items-center rounded-2xl border border-dashed border-[#bfc9d9] bg-[#f7f9fc] px-5 py-6 text-center transition-colors hover:border-[#2457d6] hover:bg-[#f1f5ff]">
+                {/* The visible label has to name the control that actually opens
+                    the picker; the real <input type="file"> is sr-only. */}
+                <span id="resource-file-label" className="text-sm font-medium">Dosya</span>
+                <button type="button" aria-labelledby="resource-file-label resource-file-state" onClick={() => fileInputRef.current?.click()} className="mt-2 flex w-full flex-col items-center rounded-2xl border border-dashed border-[#bfc9d9] bg-[#f7f9fc] px-5 py-6 text-center transition-colors hover:border-[#2457d6] hover:bg-[#f1f5ff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2457d6]">
                   <span className="grid size-10 place-items-center rounded-xl bg-[#e8efff] text-[#2457d6]"><UploadCloud className="size-5" /></span>
-                  <span className="mt-3 text-xs font-extrabold text-[#33405a]">{file ? file.name : "Dosya seç veya buraya bırak"}</span>
+                  <span id="resource-file-state" className="mt-3 text-xs font-extrabold text-[#33405a]">{file ? file.name : "Dosya seç veya buraya bırak"}</span>
                   <span className="mt-1 text-[10px] font-semibold text-[#8792a6]">PDF, DOCX, PPTX, TXT veya görsel · en fazla 4 MB</span>
                 </button>
                 <input ref={fileInputRef} type="file" className="sr-only" accept=".pdf,.docx,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp" onChange={(event) => setFile(event.target.files?.[0] || null)} />

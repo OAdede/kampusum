@@ -1,6 +1,7 @@
 import { noStoreJson, parseJsonBody, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
 import { recordAdminAuditEvent } from "@/lib/admin-audit";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
+import { isUniqueConstraintError } from "@/lib/prisma-errors";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { communityInputSchema, entityIdSchema } from "@/lib/validators";
 import { requireCampusViewer } from "@/lib/viewer";
@@ -46,7 +47,7 @@ export async function PATCH(
     });
     return noStoreJson({ success: true });
   } catch (error) {
-    const duplicate = error instanceof Error && error.message.includes("Unique constraint");
+    const duplicate = isUniqueConstraintError(error);
     if (duplicate) return noStoreJson({ error: "Bu kampüste aynı adlı bir topluluk var." }, { status: 409 });
     console.error("Community update failed", error);
     return noStoreJson({ error: "Topluluk güncellenemedi." }, { status: 500 });

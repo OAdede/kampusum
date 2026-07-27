@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { localDateTimeToIso } from "@/lib/local-date-time";
 import type { ScheduleEntry } from "@/lib/mock-data";
+import { useConsumedOpenFlag } from "@/hooks/use-consumed-open-flag";
 
 const accentClasses = {
   blue: "bg-[#2457d6]",
@@ -36,8 +37,12 @@ export function CampusRoute({ entries, initialAddOpen = false }: CampusRouteProp
   const isAdminPreview = useAdminPreview();
   const [programOpen, setProgramOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(initialAddOpen && !isAdminPreview);
+  useConsumedOpenFlag("yeni", initialAddOpen);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  // Entries arrive already ordered by start time, so the first "Sırada" stop —
+  // or simply the first upcoming one — is the next stop on the route.
+  const nextEntry = entries.find((entry) => entry.current) ?? entries[0];
 
   const addScheduleItem = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -99,12 +104,19 @@ export function CampusRoute({ entries, initialAddOpen = false }: CampusRouteProp
   return (
     <>
       <section className="rounded-[24px] border border-[#dfe5ef] bg-white p-5 shadow-[0_12px_38px_rgba(38,55,88,.05)]">
-      <div className="flex items-start justify-between">
-        <div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
           <p className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-[#7b879c]">Günün rotası</p>
           <h2 className="mt-1.5 font-heading text-lg font-bold tracking-[-0.035em] text-[#13213c]">{entries.length} durağın var</h2>
         </div>
-        <span className="grid size-9 place-items-center rounded-xl bg-[#edf3ff] font-mono text-[10px] font-bold text-[#2457d6]">{Math.min(3, entries.length)}/{entries.length}</span>
+        {nextEntry && (
+          <span
+            className="shrink-0 rounded-xl bg-[#edf3ff] px-2.5 py-2 font-mono text-[10px] font-bold text-[#2457d6]"
+            title={`Sıradaki durak: ${nextEntry.title}`}
+          >
+            {nextEntry.time}
+          </span>
+        )}
       </div>
 
       <div className="relative mt-5">

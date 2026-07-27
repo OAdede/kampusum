@@ -11,7 +11,7 @@ export default function TermsPage() {
     <main className="min-h-dvh bg-[#f5f7fb] px-5 py-7 sm:px-8 sm:py-10">
       <article className="mx-auto max-w-[820px] rounded-[28px] border border-[#dfe5ef] bg-white p-6 shadow-[0_20px_60px_rgba(38,55,88,.07)] sm:p-10">
         <div className="flex items-center justify-between gap-4">
-          <BrandMark />
+          <BrandMark href="/" />
           <Link href="/" className="flex items-center gap-2 text-xs font-bold text-[#63708a] hover:text-[#2457d6]"><ArrowLeft className="size-4" />Ana sayfa</Link>
         </div>
         <div className="mt-10 flex items-start gap-4">

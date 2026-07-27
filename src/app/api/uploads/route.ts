@@ -9,6 +9,11 @@ import { deleteFromR2, isR2Configured, uploadToR2 } from "@/lib/r2";
 import { requireCampusViewer } from "@/lib/viewer";
 
 export async function POST(request: Request) {
+  // Reject cross-origin callers before the multipart body is read or the
+  // viewer's upload quota is consumed.
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
+
   const viewer = await requireCampusViewer();
   if (!viewer) {
     return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
@@ -34,8 +39,6 @@ export async function POST(request: Request) {
   if (!(file instanceof File)) {
     return noStoreJson({ error: "Bir dosya seçin." }, { status: 400 });
   }
-  const untrusted = rejectUntrustedMutation(request);
-  if (untrusted) return untrusted;
   if (purpose !== "POST_IMAGE" && purpose !== "RESOURCE") {
     return noStoreJson({ error: "Dosya kullanım amacı geçersiz." }, { status: 400 });
   }

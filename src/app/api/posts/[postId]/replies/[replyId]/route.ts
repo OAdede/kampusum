@@ -1,4 +1,4 @@
-import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { noStoreJson, parseJsonBody, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
 import { visibleContentScopeWhere } from "@/lib/content-scope";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -56,9 +56,11 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ postId: string; replyId: string }> },
 ) {
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   const viewer = await requireCampusViewer();
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
   const ids = await parseIds(params);

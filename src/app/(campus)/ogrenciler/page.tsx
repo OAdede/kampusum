@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { InviteCampusButton } from "@/components/people/invite-campus-button";
 import { PeopleDirectory } from "@/components/people/people-directory";
 import { PageHeader } from "@/components/page-header";
@@ -9,7 +10,9 @@ export const metadata: Metadata = { title: "Öğrenciler" };
 
 export default async function PeoplePage() {
   const [viewer, people] = await Promise.all([getCampusExperienceViewer(), getCampusPeople()]);
-  if (!viewer?.university) return null;
+  // The (campus) layout redirects unauthenticated visitors, but layout and page
+  // render in parallel — returning null here would paint a blank frame first.
+  if (!viewer?.university) redirect("/giris");
 
   return (
     <>

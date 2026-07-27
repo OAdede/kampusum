@@ -26,8 +26,11 @@ export async function resolveManagementScope(
     location: viewer.university.location ?? null,
   };
 
+  // A suspended administrator falls back to their own campus scope instead of
+  // the platform-wide selector (defence in depth behind requireCampusModeratorViewer).
   if (
     viewer.systemRole !== "ADMIN" ||
+    viewer.accountStatus !== "ACTIVE" ||
     viewer.id === "demo-student" ||
     !hasDatabaseConfig()
   ) {

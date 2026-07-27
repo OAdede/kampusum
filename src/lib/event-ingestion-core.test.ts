@@ -88,4 +88,22 @@ describe("event ingestion core", () => {
     expect(isPrivateNetworkAddress("93.184.216.34")).toBe(false);
     expect(assertSafeEventSourceUrl("https://example.edu/feed.xml").hostname).toBe("example.edu");
   });
+
+  it("blocks every IPv4-mapped IPv6 form that resolves to a private address", () => {
+    // Dotted-quad mapped form (link-local cloud metadata address).
+    expect(isPrivateNetworkAddress("::ffff:169.254.169.254")).toBe(true);
+    // Hex mapped form of the same 169.254.169.254 address (the bypass being fixed).
+    expect(isPrivateNetworkAddress("::ffff:a9fe:a9fe")).toBe(true);
+    // Fully expanded mapped form of 169.254.169.254.
+    expect(isPrivateNetworkAddress("0:0:0:0:0:ffff:a9fe:a9fe")).toBe(true);
+    // Hex mapped loopback 127.0.0.1.
+    expect(isPrivateNetworkAddress("::ffff:7f00:1")).toBe(true);
+    // A genuine public IPv6 address must still be allowed.
+    expect(isPrivateNetworkAddress("2606:4700:4700::1111")).toBe(false);
+
+    // The URL guard must reject the hex mapped metadata address...
+    expect(() => assertSafeEventSourceUrl("https://[::ffff:a9fe:a9fe]/feed.xml")).toThrow(/Private network/);
+    // ...while still accepting a real public IPv6 host.
+    expect(() => assertSafeEventSourceUrl("https://[2606:4700:4700::1111]/feed.xml")).not.toThrow();
+  });
 });

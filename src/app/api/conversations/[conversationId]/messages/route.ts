@@ -1,4 +1,4 @@
-import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { noStoreJson, parseJsonBody, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
 import { getConversationForViewer } from "@/lib/conversation-access";
 import { getDemoState, updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
@@ -141,9 +141,13 @@ export async function POST(
 }
 
 export async function PATCH(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ conversationId: string }> },
 ) {
+  // Marks the thread read; it takes no body, so the same-origin guard that
+  // parseJsonBody applies to POST has to be invoked explicitly here.
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   const viewer = await requireCampusViewer();
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
   const conversationId = await parseContext(params);

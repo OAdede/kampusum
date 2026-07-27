@@ -21,6 +21,7 @@ export interface Viewer {
   suspensionReason?: string | null;
   onboardingCompleted: boolean;
   linkedInConnected: boolean;
+  isDemoStudent: boolean;
   adminPreview?: {
     actorId: string;
     actorName: string;
@@ -147,6 +148,7 @@ export const demoViewer: Viewer = {
   suspensionReason: null,
   onboardingCompleted: true,
   linkedInConnected: false,
+  isDemoStudent: false,
   university: {
     id: "demo-university",
     name: "Örnek Üniversite",

@@ -1,11 +1,12 @@
 "use client";
 
-import { FormEvent, useState, useTransition } from "react";
+import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Download, LoaderCircle, LogOut, Pencil, Save, Trash2 } from "lucide-react";
+import { Download, LoaderCircle, Pencil, Save, Trash2 } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 import { useAdminPreview } from "@/components/admin-preview/admin-preview-context";
 import {
   Dialog,
@@ -22,12 +23,10 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Viewer } from "@/lib/mock-data";
 
 interface ProfileActionsProps {
-  linkedInReady: boolean;
   viewer: Viewer;
 }
 
-export function ProfileActions({ linkedInReady, viewer }: ProfileActionsProps) {
-  const [pending, startTransition] = useTransition();
+export function ProfileActions({ viewer }: ProfileActionsProps) {
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -50,16 +49,6 @@ export function ProfileActions({ linkedInReady, viewer }: ProfileActionsProps) {
   if (isAdminPreview) {
     return <div className="rounded-xl border border-[#cfd9ec] bg-[#f6f8fc] px-4 py-3 text-xs font-bold text-[#536078]">Bu örnek profil yalnızca öğrenci deneyimini göstermek içindir. Profil düzenleme, veri indirme, hesap silme ve çıkış işlemleri kapalıdır.</div>;
   }
-
-  const leave = () => {
-    startTransition(() => {
-      if (linkedInReady) {
-        void signOut({ redirectTo: "/" });
-      } else {
-        router.push("/");
-      }
-    });
-  };
 
   const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -199,7 +188,10 @@ export function ProfileActions({ linkedInReady, viewer }: ProfileActionsProps) {
         </DialogContent>
       </Dialog>}
 
-      <Button variant="ghost" onClick={leave} disabled={pending} className="rounded-xl text-xs font-extrabold text-[#c34c40] hover:bg-[#ffe9e5] hover:text-[#c34c40]"><LogOut className="size-4" />{pending ? "Çıkılıyor…" : "Çıkış yap"}</Button>
+      {/* Shared control so every entry point ends the real Auth.js session
+          instead of only navigating away (the LinkedIn-less demo-student session
+          used to survive the old router.push fallback). */}
+      <SignOutButton className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-extrabold text-[#c34c40] transition-colors hover:bg-[#ffe9e5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2457d6] disabled:opacity-60" />
     </div>
   );
 }

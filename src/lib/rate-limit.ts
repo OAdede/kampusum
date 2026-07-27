@@ -16,6 +16,20 @@ const globalRateLimit = globalThis as unknown as {
 const buckets = globalRateLimit.campusRateLimits ?? new Map<string, RateBucket>();
 globalRateLimit.campusRateLimits = buckets;
 
+// Every distinct `${subject}:${action}` key inserts a row that is only ever
+// updated afterwards, so the table grows monotonically with the user base. The
+// nightly job drops buckets whose window closed long ago; an expired row carries
+// no state (the SQL above resets count/resetAt on the next hit either way).
+export async function cleanupExpiredRateLimitBuckets(
+  olderThanMs = 24 * 60 * 60_000,
+): Promise<number> {
+  if (!hasDatabaseConfig()) return 0;
+  const { count } = await getPrisma().rateLimitBucket.deleteMany({
+    where: { resetAt: { lt: new Date(Date.now() - olderThanMs) } },
+  });
+  return count;
+}
+
 export async function checkRateLimit(
   key: string,
   limit: number,

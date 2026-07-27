@@ -2,17 +2,32 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { requestFingerprint } from "@/lib/request-fingerprint";
 
 function resultRedirect(request: Request, status: string) {
   const url = new URL("/akademik-e-posta", request.url);
   url.searchParams.set("durum", status);
-  return NextResponse.redirect(url);
+  const response = NextResponse.redirect(url);
+  // The URL carries a single-use verification token; never let a shared cache
+  // or the browser keep the redirect around.
+  response.headers.set("Cache-Control", "no-store");
+  return response;
 }
 
 export async function GET(request: Request) {
   const token = new URL(request.url).searchParams.get("token")?.trim();
   if (!token || token.length !== 64 || !/^[a-f0-9]+$/i.test(token)) return resultRedirect(request, "gecersiz");
   if (!hasDatabaseConfig()) return resultRedirect(request, "kullanilamiyor");
+
+  // Unauthenticated, state-changing endpoint reached from an e-mail link: cap
+  // token attempts per source so the hash lookup cannot be probed in bulk.
+  const rateLimit = await checkRateLimit(
+    `academic-email:verify:${requestFingerprint(request)}`,
+    20,
+    15 * 60_000,
+  );
+  if (!rateLimit.allowed) return resultRedirect(request, "cok-fazla-deneme");
 
   const tokenHash = createHash("sha256").update(token).digest("hex");
   const prisma = getPrisma();

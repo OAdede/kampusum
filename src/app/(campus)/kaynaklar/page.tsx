@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { ResourceLibrary } from "@/components/resources/resource-library";
 import { getResourcesPageData } from "@/lib/campus-data";
@@ -13,7 +14,9 @@ export default async function ResourcesPage({
 }) {
   const params = await searchParams;
   const [viewer, data] = await Promise.all([getCampusExperienceViewer(), getResourcesPageData()]);
-  if (!viewer) return null;
+  // The (campus) layout redirects unauthenticated visitors, but layout and page
+  // render in parallel — returning null here would paint a blank frame first.
+  if (!viewer) redirect("/giris");
 
   return (
     <>

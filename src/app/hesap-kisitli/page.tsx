@@ -17,7 +17,7 @@ export default async function RestrictedAccountPage() {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-[#f5f7fb] px-5 py-10">
       <section className="w-full max-w-[560px] rounded-[28px] border border-[#e2d4d1] bg-white p-7 shadow-[0_24px_70px_rgba(38,55,88,.09)] sm:p-10">
-        <BrandMark />
+        <BrandMark href="/" />
         <span className="mt-10 grid size-14 place-items-center rounded-2xl bg-[#ffe9e5] text-[#a34d45]"><ShieldAlert className="size-7" /></span>
         <p className="mt-6 font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#a34d45]">{deleting ? "Hesap silme" : "Hesap güvenliği"}</p>
         <h1 className="mt-2 font-heading text-3xl font-bold tracking-[-0.045em] text-[#13213c]">{deleting ? "Hesabın silinmek üzere kapatıldı." : "Hesap erişimin sınırlandı."}</h1>

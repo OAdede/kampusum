@@ -1,5 +1,12 @@
 import "server-only";
 
+import {
+  campusRoleLabel,
+  initials,
+  postKind,
+  postTone,
+  relativeTime,
+} from "@/lib/campus-format-core";
 import { getDemoState } from "@/lib/demo-store";
 import { visibleContentScopeWhere } from "@/lib/content-scope";
 import { getHybridPostPage } from "@/lib/hybrid-content";
@@ -26,54 +33,6 @@ function safeAccent(value: string): Accent {
     : "blue";
 }
 
-function initials(name: string): string {
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toLocaleUpperCase("tr-TR"))
-    .join("");
-}
-
-function relativeTime(date: Date): string {
-  const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60_000));
-  if (minutes < 1) return "Şimdi";
-  if (minutes < 60) return `${minutes} dk önce`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} sa önce`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days} gün önce`;
-  return new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" }).format(date);
-}
-
-function postKind(type: string): FeedPost["kind"] {
-  if (type === "QUESTION") return "Soru";
-  if (type === "RESOURCE") return "Kaynak";
-  if (type === "ANNOUNCEMENT") return "Duyuru";
-  return undefined;
-}
-
-function postTone(type: string): FeedPost["tone"] {
-  if (type === "QUESTION") return "saffron";
-  if (type === "RESOURCE") return "mint";
-  if (type === "ANNOUNCEMENT") return "blue";
-  return "violet";
-}
-
-function campusRoleLabel(
-  campusRole: "STUDENT" | "GRADUATE" | "STAFF",
-  graduationYear: number | null,
-  membershipStatus: "SELF_DECLARED" | "ACADEMIC_EMAIL_VERIFIED" | "INSTITUTION_VERIFIED",
-): string | null {
-  const label = campusRole === "STAFF"
-    ? "Akademik / idari personel"
-    : !graduationYear
-      ? campusRole === "GRADUATE" ? "Mezun" : "Öğrenci"
-      : campusRole === "GRADUATE"
-    ? `${graduationYear} mezunu`
-    : `${graduationYear} hedef mezuniyet`;
-  return membershipStatus === "SELF_DECLARED" ? `${label} beyanı` : label;
-}
 
 export async function getFeedPageData(options: { cursor?: string; limit?: number } = {}): Promise<{
   posts: FeedPost[];

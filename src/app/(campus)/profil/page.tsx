@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Award, BookOpenText, CheckCircle2, GraduationCap, Link2, MapPin, ShieldCheck, Sparkles, UsersRound } from "lucide-react";
-import { isLinkedInConfigured } from "@/auth";
 import { PageHeader } from "@/components/page-header";
 import { ProfileActions } from "@/components/profile/profile-actions";
 import { BlockedUsers } from "@/components/profile/blocked-users";
@@ -15,8 +15,9 @@ export const metadata: Metadata = { title: "Profilim" };
 
 export default async function ProfilePage() {
   const [viewer, stats, blockedUsers] = await Promise.all([getCampusExperienceViewer(), getProfileStats(), getBlockedUsers()]);
-  if (!viewer) return null;
-  const linkedInReady = isLinkedInConfigured();
+  // The (campus) layout redirects unauthenticated visitors, but layout and page
+  // render in parallel — returning null here would paint a blank frame first.
+  if (!viewer) redirect("/giris");
   const profileChecks = [
     Boolean(viewer.university),
     Boolean(viewer.department),
@@ -35,7 +36,7 @@ export default async function ProfilePage() {
 
   return (
     <>
-      <PageHeader eyebrow="Öğrenci profili" title="Kampüsteki kimliğin" description="İlgi alanlarını, bölümünü ve ürettiklerini görünür kıl; doğru insanlarla daha kolay buluş." action={<ProfileActions linkedInReady={linkedInReady} viewer={viewer} />} />
+      <PageHeader eyebrow="Öğrenci profili" title="Kampüsteki kimliğin" description="İlgi alanlarını, bölümünü ve ürettiklerini görünür kıl; doğru insanlarla daha kolay buluş." action={<ProfileActions viewer={viewer} />} />
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-5">

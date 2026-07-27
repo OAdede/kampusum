@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, LoaderCircle, LockKeyhole, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { useAdminPreview } from "@/components/admin-preview/admin-preview-context";
 import { ReportButton } from "@/components/moderation/report-button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ function messageTime(value: string) {
 }
 
 export function MessageThread({ conversation, initialMessages, viewerId }: { conversation: ConversationSummary; initialMessages: DirectMessageItem[]; viewerId: string }) {
+  const isAdminPreview = useAdminPreview();
   const [messages, setMessages] = useState(initialMessages);
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
@@ -38,6 +40,8 @@ export function MessageThread({ conversation, initialMessages, viewerId }: { con
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [lastMessageId]);
 
   useEffect(() => {
+    if (isAdminPreview) return;
+
     let active = true;
     let timer: number | undefined;
     let failures = 0;
@@ -65,7 +69,7 @@ export function MessageThread({ conversation, initialMessages, viewerId }: { con
       try {
         const response = await fetch(endpoint, { cache: "no-store", signal: controller.signal });
         const payload = (await response.json()) as { data?: DirectMessageItem[] };
-        if (!response.ok || !payload.data) throw new Error("Messages could not be refreshed.");
+        if (!response.ok || !payload.data) throw new Error("Mesajlar yenilenemedi.");
         if (active) {
           setMessages((current) => {
             const next = new Map(current.map((message) => [message.id, message]));
@@ -97,7 +101,7 @@ export function MessageThread({ conversation, initialMessages, viewerId }: { con
       if (timer) window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [endpoint, viewerId]);
+  }, [endpoint, isAdminPreview, viewerId]);
 
   const loadOlder = async () => {
     if (!olderCursor || loadingOlder) return;
@@ -124,6 +128,7 @@ export function MessageThread({ conversation, initialMessages, viewerId }: { con
 
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
+    if (isAdminPreview) return;
     const cleanBody = body.trim();
     if (!cleanBody || sending) return;
     setSending(true);
@@ -139,6 +144,7 @@ export function MessageThread({ conversation, initialMessages, viewerId }: { con
   };
 
   const remove = async (messageId: string) => {
+    if (isAdminPreview) return;
     setDeleting(true);
     try {
       const response = await fetch(`/api/messages/${encodeURIComponent(messageId)}`, { method: "DELETE" });
@@ -157,7 +163,7 @@ export function MessageThread({ conversation, initialMessages, viewerId }: { con
   };
 
   return (
-    <section className="flex min-h-[calc(100dvh-170px)] flex-col bg-white md:min-h-[620px]">
+    <section className="flex min-h-[60dvh] flex-col bg-white md:min-h-[620px]">
       <header className="flex items-center gap-3 border-b border-[#e6eaf1] px-4 py-3 sm:px-5">
         <Button nativeButton={false} render={<Link href="/mesajlar" />} variant="ghost" size="icon" className="rounded-xl md:hidden"><ArrowLeft className="size-4" /><span className="sr-only">Sohbet listesine dön</span></Button>
         <Avatar className="size-10 border border-[#dfe5ef]"><AvatarImage src={conversation.person.image || undefined} alt="" /><AvatarFallback className="bg-[#e8efff] text-[10px] font-extrabold text-[#2457d6]">{conversation.person.initials}</AvatarFallback></Avatar>
@@ -174,12 +180,12 @@ export function MessageThread({ conversation, initialMessages, viewerId }: { con
               </Button>
             </div>
           )}
-          {messages.length === 0 && <div className="py-16 text-center"><p className="text-sm font-extrabold text-[#46536b]">İlk mesajı sen gönder</p><p className="mt-1 text-xs text-[#8a95a7]">Nazik ve kampüse faydalı bir sohbet başlat.</p></div>}
+          {messages.length === 0 && <div className="py-16 text-center"><p className="text-sm font-extrabold text-[#46536b]">{isAdminPreview ? "Bu konuşmada henüz mesaj yok" : "İlk mesajı sen gönder"}</p><p className="mt-1 text-xs text-[#8a95a7]">{isAdminPreview ? "Öğrenci önizlemesinde mesaj gönderilemez." : "Nazik ve kampüse faydalı bir sohbet başlat."}</p></div>}
           {messages.map((message) => {
             const own = message.senderId === viewerId;
             return <div key={message.id} className={`group flex ${own ? "justify-end" : "justify-start"}`}><div className={`max-w-[86%] sm:max-w-[72%] ${own ? "items-end" : "items-start"} flex flex-col`}>
               <div className={`rounded-2xl px-3.5 py-2.5 text-[13px] font-medium leading-5 ${message.deleted ? "border border-dashed border-[#cfd7e5] bg-transparent italic text-[#8792a6]" : own ? "rounded-br-md bg-[#2457d6] text-white" : "rounded-bl-md border border-[#e1e6ee] bg-white text-[#33405a] shadow-sm"}`}>{message.deleted ? "Bu mesaj kaldırıldı." : message.body}</div>
-              <div className={`mt-1 flex items-center gap-1 ${own ? "flex-row-reverse" : ""}`}><span className="font-mono text-[8px] text-[#9aa5b7]">{messageTime(message.createdAt)}{own && !message.deleted ? (message.read ? " · okundu" : " · gönderildi") : ""}</span>{!message.deleted && (own ? <Button type="button" variant="ghost" size="icon-xs" onClick={() => setPendingDeleteId(message.id)} className="opacity-0 text-[#a34d45] group-hover:opacity-100 focus-visible:opacity-100"><Trash2 className="size-3" /><span className="sr-only">Mesajı sil</span></Button> : <span className="opacity-0 group-hover:opacity-100 focus-within:opacity-100"><ReportButton subjectType="MESSAGE" subjectId={message.id} subjectLabel={message.body.slice(0, 70)} /></span>)}</div>
+              <div className={`mt-1 flex items-center gap-1 ${own ? "flex-row-reverse" : ""}`}><span className="font-mono text-xs text-[#5b6882]">{messageTime(message.createdAt)}{own && !message.deleted ? (message.read ? " · okundu" : " · gönderildi") : ""}</span>{!isAdminPreview && !message.deleted && (own ? <Button type="button" variant="ghost" size="icon-sm" onClick={() => setPendingDeleteId(message.id)} className="text-[#a34d45] md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"><Trash2 className="size-3.5" /><span className="sr-only">Mesajı sil</span></Button> : <span className="md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100"><ReportButton subjectType="MESSAGE" subjectId={message.id} subjectLabel={message.body.slice(0, 70)} /></span>)}</div>
             </div></div>;
           })}
           <div ref={endRef} />
@@ -187,10 +193,10 @@ export function MessageThread({ conversation, initialMessages, viewerId }: { con
       </div>
       <form onSubmit={(event) => void submit(event)} className="border-t border-[#e6eaf1] bg-white p-3 sm:p-4">
         <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-[18px] border border-[#d7deea] bg-[#f8fafe] p-2 focus-within:border-[#83a6ff] focus-within:ring-3 focus-within:ring-[#dfe9ff]">
-          <Textarea value={body} onChange={(event) => setBody(event.target.value)} onKeyDown={onComposerKeyDown} maxLength={1500} rows={1} placeholder="Mesajını yaz…" aria-label="Mesaj" className="max-h-32 min-h-10 resize-none border-0 bg-transparent px-2 py-2 shadow-none focus-visible:ring-0" />
-          <Button type="submit" size="icon-lg" disabled={sending || !body.trim()} className="size-10 rounded-xl bg-[#13213c] text-white hover:bg-[#2457d6]">{sending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}<span className="sr-only">Mesajı gönder</span></Button>
+          <Textarea disabled={isAdminPreview} value={body} onChange={(event) => setBody(event.target.value)} onKeyDown={onComposerKeyDown} maxLength={1500} rows={1} placeholder={isAdminPreview ? "Öğrenci önizlemesi salt okunurdur" : "Mesajını yaz…"} aria-label="Mesaj" className="max-h-32 min-h-10 resize-none border-0 bg-transparent px-2 py-2 shadow-none focus-visible:ring-0" />
+          <Button type="submit" size="icon-lg" disabled={isAdminPreview || sending || !body.trim()} title={isAdminPreview ? "Öğrenci önizlemesinde mesaj gönderilemez" : undefined} className="size-10 rounded-xl bg-[#13213c] text-white hover:bg-[#2457d6]">{sending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}<span className="sr-only">Mesajı gönder</span></Button>
         </div>
-        <div className="mx-auto mt-1.5 flex max-w-3xl justify-between px-2 text-[9px] font-semibold text-[#9aa5b7]"><span>Enter gönderir · Shift+Enter yeni satır</span><span>{body.length}/1500</span></div>
+        <div className="mx-auto mt-1.5 flex max-w-3xl justify-between px-2 text-[9px] font-semibold text-[#9aa5b7]"><span>{isAdminPreview ? "Önizleme modu · değişiklik yapılamaz" : "Enter gönderir · Shift+Enter yeni satır"}</span><span>{body.length}/1500</span></div>
       </form>
       <Dialog open={Boolean(pendingDeleteId)} onOpenChange={(open) => !open && setPendingDeleteId(null)}>
         <DialogContent className="rounded-[24px] sm:max-w-[440px]"><DialogHeader><DialogTitle className="font-heading text-xl">Mesajı sil</DialogTitle><DialogDescription>Bu mesaj iki taraftan da kaldırılır ve geri alınamaz.</DialogDescription></DialogHeader><DialogFooter className="mt-6"><Button type="button" variant="ghost" onClick={() => setPendingDeleteId(null)}>Vazgeç</Button><Button type="button" variant="destructive" disabled={deleting} onClick={() => pendingDeleteId && void remove(pendingDeleteId)}>{deleting ? <LoaderCircle className="size-4 animate-spin" /> : <Trash2 className="size-4" />}{deleting ? "Siliniyor…" : "Mesajı sil"}</Button></DialogFooter></DialogContent>

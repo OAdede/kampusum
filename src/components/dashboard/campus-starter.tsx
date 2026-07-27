@@ -22,6 +22,10 @@ interface StarterAction {
   key: string;
   title: string;
   description: string;
+  // Shown instead of `description` in admin student preview, where the card is a
+  // read-only status tile rather than a call to action.
+  readOnlyTitle: string;
+  readOnlyDescription: string;
   href: string;
   icon: LucideIcon;
   iconClassName: string;
@@ -41,6 +45,8 @@ export function CampusStarter({
       key: "feed",
       title: "Konuşmayı başlat",
       description: "Bir duyuru paylaş veya kampüse soru sor.",
+      readOnlyTitle: "Kampüs akışı",
+      readOnlyDescription: "Bu kampüste henüz paylaşım yok.",
       href: "/akis?yeni=1",
       icon: MessageCircle,
       iconClassName: "bg-[#e8efff] text-[#2457d6]",
@@ -50,6 +56,8 @@ export function CampusStarter({
       key: "event",
       title: "Etkinlik ekle",
       description: "Bir atölyeyi, buluşmayı veya etkinliği duyur.",
+      readOnlyTitle: "Etkinlik alanı",
+      readOnlyDescription: "Bu kampüste yaklaşan etkinlik yok.",
       href: "/etkinlikler?yeni=1",
       icon: CalendarPlus,
       iconClassName: "bg-[#fff1c9] text-[#79590b]",
@@ -59,6 +67,8 @@ export function CampusStarter({
       key: "community",
       title: "Topluluk kur",
       description: "Aynı ilgi alanındaki öğrencileri bir araya getir.",
+      readOnlyTitle: "Topluluk alanı",
+      readOnlyDescription: "Bu kampüste kayıtlı topluluk yok.",
       href: "/topluluklar?yeni=1",
       icon: UsersRound,
       iconClassName: "bg-[#e5f6ee] text-[#2d8a62]",
@@ -68,6 +78,8 @@ export function CampusStarter({
       key: "resource",
       title: "Kaynak paylaş",
       description: "Not, sunum veya yararlı bir bağlantı bırak.",
+      readOnlyTitle: "Kaynak alanı",
+      readOnlyDescription: "Bu kampüste paylaşılan kaynak yok.",
       href: "/kaynaklar?yeni=1",
       icon: BookOpenText,
       iconClassName: "bg-[#ffe9e5] text-[#c34c40]",
@@ -77,6 +89,8 @@ export function CampusStarter({
       key: "schedule",
       title: "Programını ekle",
       description: "Bugünün dersini, teslimini veya durağını kaydet.",
+      readOnlyTitle: "Kişisel program",
+      readOnlyDescription: "Önizleme hesabının kayıtlı programı yok.",
       href: "/dashboard?yeni=program",
       icon: Clock3,
       iconClassName: "bg-[#efecff] text-[#6555c7]",
@@ -98,14 +112,20 @@ export function CampusStarter({
               Kampüs başlangıç haritası
             </p>
             <h2 className="mt-2 text-balance font-heading text-xl font-bold tracking-[-0.035em] text-[#13213c]">
-              {isFreshCampus ? "Bu kampüs bugün seninle açılıyor" : "Kampüste katkı bekleyen alanlar var"}
+              {readOnly
+                ? isFreshCampus ? "Bu kampüs henüz hiç kullanılmamış" : "Bu kampüste boş alanlar var"
+                : isFreshCampus ? "Bu kampüs bugün seninle açılıyor" : "Kampüste katkı bekleyen alanlar var"}
             </h2>
             <p className="mt-2 max-w-xl text-xs font-medium leading-5 text-[#6c7890]">
-              Sana en yakın adımı seç. Her katkı yalnızca kendi üniversitendeki öğrencilerle buluşur.
+              {readOnly
+                ? "Öğrenci önizlemesi salt okunurdur; aşağıdaki alanlar bu kampüste henüz içerik olmadığını gösterir."
+                : "Sana en yakın adımı seç. Her katkı yalnızca kendi üniversitendeki öğrencilerle buluşur."}
             </p>
           </div>
           <span className="w-fit rounded-full bg-[#edf3ff] px-3 py-1.5 font-mono text-[9px] font-bold text-[#2457d6]">
-            {missingActions.length} alan katkı bekliyor
+            {readOnly
+              ? `${missingActions.length} alan boş`
+              : `${missingActions.length} alan katkı bekliyor`}
           </span>
         </div>
       </div>
@@ -125,11 +145,11 @@ export function CampusStarter({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center justify-between gap-3 text-sm font-extrabold text-[#26334d]">
-                  {readOnly ? ({ feed: "Kampüs akışı", event: "Etkinlik alanı", community: "Topluluk alanı", resource: "Kaynak alanı", schedule: "Kişisel program" }[action.key] ?? action.title) : action.title}
+                  {readOnly ? action.readOnlyTitle : action.title}
                   <ArrowUpRight className="size-4 shrink-0 text-[#9aa5b7] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transition-none" />
                 </span>
                 <span className="mt-1.5 block text-[11px] font-medium leading-5 text-[#778399]">
-                  {action.description}
+                  {readOnly ? action.readOnlyDescription : action.description}
                 </span>
               </span>
             </Link>

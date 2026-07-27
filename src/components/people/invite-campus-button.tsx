@@ -3,21 +3,7 @@
 import { Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-
-async function copyText(value: string) {
-  try {
-    await navigator.clipboard.writeText(value);
-  } catch {
-    const textarea = document.createElement("textarea");
-    textarea.value = value;
-    textarea.style.position = "fixed";
-    textarea.style.opacity = "0";
-    document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand("copy");
-    textarea.remove();
-  }
-}
+import { copyTextToClipboard } from "@/lib/clipboard";
 
 export function InviteCampusButton({ universityName }: { universityName: string }) {
   const invite = async () => {
@@ -28,8 +14,11 @@ export function InviteCampusButton({ universityName }: { universityName: string 
         await navigator.share({ title: "Kampüsüm", text, url });
         return;
       }
-      await copyText(`${text} ${url}`);
-      toast.success("Davet bağlantısı kopyalandı");
+      if (await copyTextToClipboard(`${text} ${url}`)) {
+        toast.success("Davet bağlantısı kopyalandı");
+        return;
+      }
+      toast.error("Davet bağlantısı kopyalanamadı. Bağlantıyı elle paylaşabilirsin.");
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       toast.error("Davet bağlantısı hazırlanamadı.");

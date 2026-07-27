@@ -1,27 +1,15 @@
 import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
+import {
+  adminActivityKinds,
+  type AdminActivityKind,
+} from "@/lib/admin-activity-types";
 
-export const adminAuditActions = [
-  "USER_REGISTERED",
-  "ACCOUNT_DELETION_REQUESTED",
-  "ACCOUNT_DELETED",
-  "POST_CREATED",
-  "POST_UPDATED",
-  "POST_REMOVED",
-  "RESOURCE_CREATED",
-  "RESOURCE_UPDATED",
-  "RESOURCE_REMOVED",
-  "EVENT_CREATED",
-  "EVENT_UPDATED",
-  "EVENT_CANCELLED",
-  "COMMUNITY_CREATED",
-  "COMMUNITY_UPDATED",
-  "COMMUNITY_REMOVED",
-  "MODERATION_ACTION",
-] as const;
+// Re-exported from the shared vocabulary so writer and reader cannot drift.
+export const adminAuditActions = adminActivityKinds;
 
-export type AdminAuditAction = (typeof adminAuditActions)[number];
+export type AdminAuditAction = AdminActivityKind;
 
 type AuditClient = Pick<Prisma.TransactionClient, "adminAuditEvent">;
 

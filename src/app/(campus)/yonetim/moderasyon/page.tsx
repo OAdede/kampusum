@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AdminCommandHeader } from "@/components/moderation/admin-command-header";
 import { AdminActivityFeed } from "@/components/moderation/admin-activity-feed";
+import { AdminUserDirectory } from "@/components/moderation/admin-user-directory";
 import { ManagementScopeBar } from "@/components/moderation/management-scope-bar";
 import { EventCandidateQueue } from "@/components/moderation/event-candidate-queue";
 import { EventSourceHealth } from "@/components/moderation/event-source-health";
@@ -15,6 +16,8 @@ import {
   requireCampusModeratorViewer,
 } from "@/lib/access-control";
 import { getAdminActivity } from "@/lib/admin-activity";
+import { parseAdminUserDirectoryFilters } from "@/lib/admin-user-filters";
+import { getAdminUsers } from "@/lib/admin-users";
 import { resolveManagementScope } from "@/lib/management-scope";
 import { entityIdSchema } from "@/lib/validators";
 
@@ -25,22 +28,31 @@ export const metadata: Metadata = {
 export default async function ModerationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ universite?: string | string[] }>;
+  searchParams: Promise<{
+    universite?: string | string[];
+    q?: string | string[];
+    hesap?: string | string[];
+    rol?: string | string[];
+    sayfa?: string | string[];
+  }>;
 }) {
   const viewer = await requireCampusModeratorViewer();
   if (!viewer) notFound();
   const adminViewer = isCampusAdminViewer(viewer) ? viewer : null;
-  const rawUniversityId = (await searchParams).universite;
+  const params = await searchParams;
+  const rawUniversityId = params.universite;
   const requestedUniversityId = typeof rawUniversityId === "string"
     ? entityIdSchema.safeParse(rawUniversityId).data ?? null
     : null;
+  const userFilters = parseAdminUserDirectoryFilters(params);
   const scope = await resolveManagementScope(viewer, requestedUniversityId);
-  const [items, suspendedUsers, eventCandidates, eventSources, adminActivity] = await Promise.all([
+  const [items, suspendedUsers, eventCandidates, eventSources, adminActivity, adminUsers] = await Promise.all([
     getModerationQueue(viewer, scope.universityId),
     getSuspendedUsers(viewer, scope.universityId),
     getPendingEventCandidates(viewer, scope.universityId),
     getEventSourceHealth(viewer, scope.universityId),
     adminViewer ? getAdminActivity(adminViewer, scope.universityId) : Promise.resolve(null),
+    adminViewer ? getAdminUsers(adminViewer, scope.universityId, userFilters) : Promise.resolve(null),
   ]);
 
   const unhealthySourceCount = eventSources.filter(
@@ -59,6 +71,7 @@ export default async function ModerationPage({
         eventSourceCount={eventSources.length}
         unhealthySourceCount={unhealthySourceCount}
         recentActivityCount={adminActivity?.items.length ?? 0}
+        registeredUserCount={adminActivity?.summary.totalUserCount ?? 0}
       />
       {adminViewer && (
         <ManagementScopeBar
@@ -66,6 +79,16 @@ export default async function ModerationPage({
           selectedUniversityId={scope.universityId}
           scopeLabel={scope.label}
         />
+      )}
+      {adminUsers && (
+        <div id="kullanicilar" className="scroll-mt-24">
+          <AdminUserDirectory
+            snapshot={adminUsers}
+            filters={{ ...userFilters, page: adminUsers.page }}
+            universityId={scope.universityId}
+            scopeLabel={scope.label}
+          />
+        </div>
       )}
       {adminActivity && (
         <div id="platform-hareketleri" className="scroll-mt-24">
