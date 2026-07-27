@@ -105,3 +105,7 @@ Production live; 20-user synthetic pilot and release checks passing
   the administrator account or role, renders the complete responsive student
   navigation and campus data, keeps private conversations isolated, and blocks
   every student mutation in both the interface and API authorization layer.
+- 2026-07-27: Simplified the all-campus student preview into one searchable
+  227-university picker. Management data filters now remain visually separate,
+  and administrators can switch the active preview campus from the read-only
+  student shell without leaving the page or changing their account role.
