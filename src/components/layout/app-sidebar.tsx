@@ -16,6 +16,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 import { useAdminPreview } from "@/components/admin-preview/admin-preview-context";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -138,7 +139,7 @@ export function AppSidebar({ viewer }: AppSidebarProps) {
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold">{viewer.name}</p>
             <p
-              className="truncate text-[11px] text-white/45 [@media(max-height:620px)]:hidden"
+              className="truncate text-xs font-medium text-white/70 [@media(max-height:620px)]:hidden"
               title={viewer.systemRole === "ADMIN" ? "Platform yöneticisi · Tüm Kampüsler" : viewer.university?.name}
             >
               {viewer.systemRole === "ADMIN"
@@ -146,13 +147,17 @@ export function AppSidebar({ viewer }: AppSidebarProps) {
                 : viewer.university?.name || "Üniversite eklenmedi"}
             </p>
             {viewer.systemRole !== "ADMIN" && viewer.department && (
-              <p className="mt-0.5 truncate font-mono text-[8px] uppercase tracking-[0.12em] text-white/25 [@media(max-height:680px)]:hidden" title={viewer.department}>
+              <p className="mt-0.5 truncate text-xs text-white/55 [@media(max-height:680px)]:hidden" title={viewer.department}>
                 {viewer.department}
               </p>
             )}
           </div>
           <ChevronRight className="size-4 shrink-0 text-white/25" aria-hidden="true" />
         </Link>
+
+        {!isAdminPreview && (
+          <SignOutButton className="flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-semibold text-white/65 transition-colors hover:bg-white/8 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#83a6ff] disabled:opacity-60 [@media(max-height:700px)]:py-1.5" />
+        )}
       </div>
     </aside>
   );

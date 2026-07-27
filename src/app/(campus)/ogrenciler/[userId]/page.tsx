@@ -19,7 +19,9 @@ const roleLabels = {
 export default async function PersonProfilePage({ params }: { params: Promise<{ userId: string }> }) {
   const { userId } = await params;
   const viewer = await getCampusExperienceViewer();
-  if (!viewer) return null;
+  // The (campus) layout redirects unauthenticated visitors, but layout and page
+  // render in parallel — returning null here would paint a blank frame first.
+  if (!viewer) redirect("/giris");
   if (viewer.id === userId) redirect("/profil");
 
   const person = await getCampusPersonProfile(userId);

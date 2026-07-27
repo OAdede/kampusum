@@ -37,6 +37,12 @@ const states = {
     description: "Servis bağlantısı hazır değil. Lütfen daha sonra yeniden dene.",
     tone: "bg-[#f1f4f8] text-[#5e6b83]",
   },
+  "cok-fazla-deneme": {
+    icon: Clock3,
+    title: "Çok fazla doğrulama denemesi",
+    description: "Güvenlik için bu adresten gelen doğrulama denemeleri geçici olarak durduruldu. Kısa bir süre sonra bağlantıya yeniden tıklayabilirsin.",
+    tone: "bg-[#fff1c9] text-[#79590b]",
+  },
 } as const;
 
 export default async function AcademicEmailResultPage({

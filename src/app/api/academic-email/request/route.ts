@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { isAcademicEmailDeliveryConfigured, sendAcademicEmailVerification } from "@/lib/academic-email-service";
 import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { logServerEvent } from "@/lib/observability";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { academicEmailRequestSchema } from "@/lib/validators";
@@ -66,8 +67,14 @@ export async function POST(request: Request) {
 
     return noStoreJson({ success: true });
   } catch (error) {
-    await prisma.academicEmailVerification.deleteMany({ where: { userId: viewer.id, tokenHash } }).catch(() => undefined);
-    console.error("Academic email request failed", error);
+    // Roll the pending token back so a delivery failure cannot leave a live
+    // verification link behind. A failed rollback is itself reportable.
+    await prisma.academicEmailVerification
+      .deleteMany({ where: { userId: viewer.id, tokenHash } })
+      .catch((cleanupError: unknown) => {
+        logServerEvent("error", "academic_email.token_rollback_failed", { userId: viewer.id }, cleanupError);
+      });
+    logServerEvent("error", "academic_email.request_failed", { userId: viewer.id }, error);
     return noStoreJson({ error: "Doğrulama e-postası gönderilemedi. Biraz sonra yeniden deneyin." }, { status: 502 });
   }
 }

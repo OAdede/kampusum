@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { Check, LoaderCircle, Search, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -34,10 +34,12 @@ export function CommunitiesView({ communities: initialCommunities, initialJoined
   const [pendingId, setPendingId] = useState<string | null>(null);
   const { items: joined, toggle } = usePersistentSet("kampusum-communities", joinedIds);
   const isAdminPreview = useAdminPreview();
+  // Keep the search field responsive; defer the grid re-filter behind typing.
+  const deferredQuery = useDeferredValue(query);
   const shown = useMemo(() => {
-    const normalized = query.toLocaleLowerCase("tr-TR");
+    const normalized = deferredQuery.toLocaleLowerCase("tr-TR");
     return communities.filter((community) => `${community.name} ${community.category}`.toLocaleLowerCase("tr-TR").includes(normalized));
-  }, [communities, query]);
+  }, [communities, deferredQuery]);
 
   const changeMembership = async (id: string, name: string) => {
     if (isAdminPreview) return;
@@ -85,12 +87,6 @@ export function CommunitiesView({ communities: initialCommunities, initialJoined
   return (
     <div>
       <div className="relative mb-5 max-w-md"><Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#8490a5]" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Topluluk veya alan ara" className="h-11 rounded-xl bg-white pl-10" /></div>
-      {nextCursor && (
-        <Button type="button" variant="outline" onClick={() => void loadMore()} disabled={isLoadingMore} className="mb-5 w-full rounded-xl bg-white py-5 text-xs font-extrabold">
-          {isLoadingMore && <LoaderCircle className="size-4 animate-spin" />}
-          {isLoadingMore ? "Yükleniyor…" : "Daha fazla topluluk yükle"}
-        </Button>
-      )}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {shown.map((community) => {
           const isJoined = joined.has(community.id);
@@ -109,6 +105,12 @@ export function CommunitiesView({ communities: initialCommunities, initialJoined
           );
         })}
       </div>
+      {nextCursor && (
+        <Button type="button" variant="outline" onClick={() => void loadMore()} disabled={isLoadingMore} className="mt-5 w-full rounded-xl bg-white py-5 text-xs font-extrabold">
+          {isLoadingMore && <LoaderCircle className="size-4 animate-spin" />}
+          {isLoadingMore ? "Yükleniyor…" : "Daha fazla topluluk yükle"}
+        </Button>
+      )}
       {shown.length === 0 && <div className="rounded-[24px] border border-dashed border-[#cfd7e4] bg-white/60 px-6 py-16 text-center"><UsersRound className="mx-auto size-8 text-[#9aa5b7]" /><p className="mt-3 text-sm font-bold text-[#33405a]">{communities.length === 0 ? "Bu kampüste henüz topluluk kurulmadı" : "Bu aramayla eşleşen topluluk yok."}</p>{communities.length === 0 && <p className="mx-auto mt-2 max-w-sm text-xs font-medium leading-5 text-[#7b879c]">{isAdminPreview ? "Öğrenciler topluluk kurduğunda burada görünür." : "İlk topluluğu kurarak ortak ilgi alanındaki öğrencileri bir araya getirebilirsin."}</p>}</div>}
     </div>
   );

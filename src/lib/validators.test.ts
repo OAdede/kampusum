@@ -12,6 +12,8 @@ import {
   profileInputSchema,
   reportInputSchema,
   resourceInputSchema,
+  adminStudentPreviewSchema,
+  demoStudentLoginSchema,
 } from "@/lib/validators";
 
 const validResource = {
@@ -135,5 +137,25 @@ describe("mutation schemas", () => {
     expect(adminEventCandidateReviewSchema.safeParse({ candidateId: "candidate-1", action: "APPROVE" }).success).toBe(true);
     expect(adminEventCandidateReviewSchema.safeParse({ candidateId: "candidate-1", action: "REJECT", rejectionReason: "" }).success).toBe(false);
     expect(adminEventCandidateReviewSchema.safeParse({ candidateId: "candidate-1", action: "REJECT", rejectionReason: "Resmî kaynakla doğrulanamadı." }).success).toBe(true);
+  });
+
+  it("locks demo-student sign-in to the known accounts and a long password", () => {
+    expect(demoStudentLoginSchema.safeParse({ accountId: "sdu", password: "x".repeat(12) }).success).toBe(true);
+    // Only the two seeded presentation accounts exist; anything else must not
+    // reach the password comparison at all.
+    expect(demoStudentLoginSchema.safeParse({ accountId: "admin", password: "x".repeat(12) }).success).toBe(false);
+    expect(demoStudentLoginSchema.safeParse({ accountId: "sdu", password: "x".repeat(11) }).success).toBe(false);
+    expect(demoStudentLoginSchema.safeParse({ accountId: "sdu", password: "x".repeat(129) }).success).toBe(false);
+    // .strict() keeps an attacker from smuggling extra fields into the handler.
+    expect(demoStudentLoginSchema.safeParse({ accountId: "sdu", password: "x".repeat(12), role: "ADMIN" }).success).toBe(false);
+  });
+
+  it("accepts only plain entity ids for the admin campus preview", () => {
+    expect(adminStudentPreviewSchema.safeParse({ universityId: "uni-1" }).success).toBe(true);
+    // The synthetic preview viewer id contains ":" precisely so it can never be
+    // round-tripped through an API param.
+    expect(adminStudentPreviewSchema.safeParse({ universityId: "admin-preview:a:b" }).success).toBe(false);
+    expect(adminStudentPreviewSchema.safeParse({ universityId: "" }).success).toBe(false);
+    expect(adminStudentPreviewSchema.safeParse({ universityId: "uni-1", extra: 1 }).success).toBe(false);
   });
 });

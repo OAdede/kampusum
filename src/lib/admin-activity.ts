@@ -33,8 +33,12 @@ export async function getAdminActivity(
   viewer: CampusAdminViewer,
   universityId: string | null = null,
 ): Promise<AdminActivitySnapshot> {
+  // Mirrors resolveAdminStudentPreview/getAdminCampusFeedPreview: an admin whose
+  // account has been suspended must not keep platform-wide read access, even if
+  // a caller reaches this helper without going through requireCampusAdminViewer.
   if (
     viewer.systemRole !== "ADMIN" ||
+    viewer.accountStatus !== "ACTIVE" ||
     viewer.id === "demo-student" ||
     !hasDatabaseConfig()
   ) {

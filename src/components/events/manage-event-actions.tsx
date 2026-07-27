@@ -98,6 +98,16 @@ export function ManageEventActions({ event }: { event: CampusEvent }) {
     }
   };
 
+  // A cancelled event has no remaining owner action (there is no un-cancel
+  // endpoint), so the trigger used to open a menu with every item greyed out.
+  if (event.cancelled) {
+    return (
+      <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#a34d45]">
+        İptal edildi
+      </span>
+    );
+  }
+
   return (
     <>
       <DropdownMenu>
@@ -105,8 +115,8 @@ export function ManageEventActions({ event }: { event: CampusEvent }) {
           <MoreHorizontal className="size-4" /><span className="sr-only">Etkinliği yönet</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="rounded-xl">
-          <DropdownMenuItem disabled={event.cancelled} onClick={() => setEditOpen(true)}><Pencil className="size-4" />Düzenle</DropdownMenuItem>
-          <DropdownMenuItem disabled={event.cancelled} onClick={() => setCancelOpen(true)} className="text-[#a34d45]"><XCircle className="size-4" />İptal et</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setEditOpen(true)}><Pencil className="size-4" />Düzenle</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setCancelOpen(true)} className="text-[#a34d45]"><XCircle className="size-4" />İptal et</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 

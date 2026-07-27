@@ -4,13 +4,13 @@ import { getR2ClientForServer, isR2Configured } from "@/lib/r2";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { isCampusFileKeyAllowed } from "@/lib/tenant-security";
-import { requireCampusViewer } from "@/lib/viewer";
+import { requireCampusExperienceViewer } from "@/lib/viewer";
 
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ key: string[] }> },
 ) {
-  const viewer = await requireCampusViewer();
+  const viewer = await requireCampusExperienceViewer();
   if (!viewer) return noStoreJson({ error: "Kampüs profilini tamamlaman gerekli." }, { status: 403 });
   if (!isR2Configured()) return noStoreJson({ error: "Dosya depolama servisi kullanılamıyor." }, { status: 503 });
   if (!hasDatabaseConfig()) return noStoreJson({ error: "Dosya kaydı kullanılamıyor." }, { status: 503 });

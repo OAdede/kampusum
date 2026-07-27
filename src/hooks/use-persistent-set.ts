@@ -1,71 +1,108 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-type Store = { listeners: Set<() => void> };
+import {
+  applyServerSetDelta,
+  parseIdSet,
+  serializeIdSet,
+  toggleIdInSet,
+} from "@/hooks/use-persistent-set-core";
 
-const stores = new Map<string, Store>();
-let storageListenerReady = false;
+// Same-tab fan-out: every hook instance bound to a key is notified when that
+// key changes so sibling instances stay in sync without a page reload.
+const listenersByKey = new Map<string, Set<() => void>>();
+let crossTabListenerBound = false;
 
-function getStore(key: string): Store {
-  const existing = stores.get(key);
-  if (existing) return existing;
-  const store = { listeners: new Set<() => void>() };
-  stores.set(key, store);
-  return store;
+function notifyKey(storageKey: string) {
+  const listeners = listenersByKey.get(storageKey);
+  if (listeners) for (const listener of listeners) listener();
 }
 
-function notify(key: string) {
-  for (const listener of getStore(key).listeners) listener();
+function readStored(storageKey: string): string | null {
+  try {
+    return window.localStorage.getItem(storageKey);
+  } catch {
+    return null;
+  }
 }
 
-function ensureStorageListener() {
-  if (storageListenerReady) return;
-  storageListenerReady = true;
-  window.addEventListener("storage", (event) => {
-    if (event.key) notify(event.key);
-  });
+function writeStored(storageKey: string, serialized: string) {
+  try {
+    window.localStorage.setItem(storageKey, serialized);
+  } catch {
+    // Storage can be unavailable (private mode / disabled); the in-memory
+    // state still drives the UI, so this is a safe no-op.
+  }
 }
 
 export function usePersistentSet(storageKey: string, initialItems: string[] = []) {
-  const initialSerialized = JSON.stringify([...new Set(initialItems)]);
-  const subscribe = useCallback((onStoreChange: () => void) => {
-    ensureStorageListener();
-    const store = getStore(storageKey);
-    store.listeners.add(onStoreChange);
+  const serverSerialized = serializeIdSet(initialItems);
+  // Seed from the server-provided ids so SSR and the first hydrated paint are
+  // already correct (no empty-state flash) and identical on server and client
+  // (no hydration mismatch). localStorage is never read into the initial render.
+  const [serialized, setSerialized] = useState(serverSerialized);
+  const serverRef = useRef(serverSerialized);
+  const latestRef = useRef(serverSerialized);
+
+  useEffect(() => {
+    latestRef.current = serialized;
+  }, [serialized]);
+
+  // Apply only the delta between consecutive server snapshots. This adds ids
+  // from newly paginated rows and removes genuine server deletions without
+  // clobbering optimistic save/like choices made since the previous snapshot.
+  useEffect(() => {
+    if (serverRef.current !== serverSerialized) {
+      const merged = serializeIdSet(applyServerSetDelta(
+        parseIdSet(latestRef.current),
+        parseIdSet(serverRef.current),
+        parseIdSet(serverSerialized),
+      ));
+      serverRef.current = serverSerialized;
+      latestRef.current = merged;
+      setSerialized(merged);
+    }
+  }, [serverSerialized]);
+
+  // Propagate later optimistic toggles across sibling instances (same tab) and
+  // other tabs (storage event). This only fires in response to an actual
+  // toggle, so it can never clobber the server-seeded initial render.
+  useEffect(() => {
+    const listener = () => {
+      const stored = readStored(storageKey);
+      if (stored !== null) setSerialized(stored);
+    };
+    let listeners = listenersByKey.get(storageKey);
+    if (!listeners) {
+      listeners = new Set();
+      listenersByKey.set(storageKey, listeners);
+    }
+    listeners.add(listener);
+
+    if (!crossTabListenerBound) {
+      crossTabListenerBound = true;
+      window.addEventListener("storage", (event) => {
+        if (event.key) notifyKey(event.key);
+      });
+    }
+
     return () => {
-      store.listeners.delete(onStoreChange);
+      listeners.delete(listener);
     };
   }, [storageKey]);
 
-  const getSnapshot = useCallback(
-    () => window.localStorage.getItem(storageKey) || "[]",
-    [storageKey],
-  );
-  const serialized = useSyncExternalStore(subscribe, getSnapshot, () => "[]");
-
-  useEffect(() => {
-    if (window.localStorage.getItem(storageKey) === initialSerialized) return;
-    window.localStorage.setItem(storageKey, initialSerialized);
-    notify(storageKey);
-  }, [initialSerialized, storageKey]);
-  const items = useMemo(() => {
-    try {
-      return new Set(JSON.parse(serialized) as string[]);
-    } catch {
-      return new Set<string>();
-    }
-  }, [serialized]);
+  const items = useMemo(() => parseIdSet(serialized), [serialized]);
 
   const toggle = useCallback(
     (id: string) => {
-      const next = new Set(items);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      window.localStorage.setItem(storageKey, JSON.stringify([...next]));
-      notify(storageKey);
+      const next = serializeIdSet(toggleIdInSet(parseIdSet(latestRef.current), id));
+      latestRef.current = next;
+      setSerialized(next);
+      writeStored(storageKey, next);
+      notifyKey(storageKey);
     },
-    [items, storageKey],
+    [storageKey],
   );
 
   return { items, toggle };

@@ -6,6 +6,7 @@ import {
   LockKeyhole,
   RadioTower,
   ShieldCheck,
+  UsersRound,
   UserRoundX,
 } from "lucide-react";
 
@@ -19,6 +20,7 @@ interface AdminCommandHeaderProps {
   eventSourceCount: number;
   unhealthySourceCount: number;
   recentActivityCount: number;
+  registeredUserCount: number;
 }
 
 const stationStyles = {
@@ -38,6 +40,7 @@ export function AdminCommandHeader({
   eventSourceCount,
   unhealthySourceCount,
   recentActivityCount,
+  registeredUserCount,
 }: AdminCommandHeaderProps) {
   const platformAdmin = role === "ADMIN" && isPlatformWide;
   const stations = [
@@ -67,6 +70,14 @@ export function AdminCommandHeader({
     },
     ...(role === "ADMIN"
       ? [
+        {
+          href: "#kullanicilar",
+          label: "Kayıtlı kullanıcı",
+          value: registeredUserCount,
+          icon: UsersRound,
+          color: "mint" as const,
+          detail: "hesap dizini",
+        },
         {
           href: "#platform-hareketleri",
           label: "Platform hareketi",
@@ -140,7 +151,7 @@ export function AdminCommandHeader({
             {attentionCount ? `${attentionCount} kayıt dikkat bekliyor` : "Tüm kuyruklar temiz"}
           </p>
         </div>
-        <div className={`grid gap-2 ${stations.length >= 4 ? "sm:grid-cols-2 lg:grid-cols-5" : "sm:grid-cols-3"}`}>
+        <div className={`grid gap-2 ${stations.length >= 4 ? "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6" : "sm:grid-cols-3"}`}>
           {stations.map((station) => {
             const Icon = station.icon;
             return (

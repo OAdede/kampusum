@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useResourceUpload } from "@/hooks/use-resource-upload";
 import type { FeedPost, Viewer } from "@/lib/mock-data";
+import { useConsumedOpenFlag } from "@/hooks/use-consumed-open-flag";
 
 interface FeedViewProps {
   viewer: Viewer;
@@ -40,6 +41,7 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
   useEffect(() => {
     if (initialCompose && !isAdminPreview) textareaRef.current?.focus();
   }, [initialCompose, isAdminPreview]);
+  useConsumedOpenFlag("yeni", initialCompose);
 
   const trendingTags = useMemo(() => {
     const counts = new Map<string, number>();
@@ -117,7 +119,15 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
 
   const insertLink = () => {
     setContent((current) => `${current}${current && !current.endsWith(" ") ? " " : ""}https://`);
-    window.setTimeout(() => textareaRef.current?.focus(), 0);
+    // Put the caret after the inserted prefix so the next keystroke continues
+    // the URL instead of landing wherever the textarea was last focused.
+    window.setTimeout(() => {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      textarea.focus();
+      const end = textarea.value.length;
+      textarea.setSelectionRange(end, end);
+    }, 0);
   };
 
   const loadMore = async () => {

@@ -23,7 +23,7 @@ export function BlockedUsers({ initialUsers }: { initialUsers: BlockedCampusUser
   const unblock = async (user: BlockedCampusUser) => {
     setPendingId(user.id);
     try {
-      const response = await fetch(`/api/users/${user.id}/block`, { method: "DELETE" });
+      const response = await fetch(`/api/users/${encodeURIComponent(user.id)}/block`, { method: "DELETE" });
       const payload = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(payload.error || "Engel kaldırılamadı.");
       setUsers((current) => current.filter((item) => item.id !== user.id));

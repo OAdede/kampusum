@@ -2,6 +2,7 @@ import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
 import { recordAdminAuditEvent } from "@/lib/admin-audit";
 import { getCommunitiesPageData } from "@/lib/campus-data";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
+import { isUniqueConstraintError } from "@/lib/prisma-errors";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { communityInputSchema, entityIdSchema } from "@/lib/validators";
 import { requireCampusExperienceViewer, requireCampusViewer } from "@/lib/viewer";
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
     });
     return noStoreJson({ success: true, data: community }, { status: 201 });
   } catch (error) {
-    const isDuplicate = error instanceof Error && error.message.includes("Unique constraint");
+    const isDuplicate = isUniqueConstraintError(error);
     if (isDuplicate) {
       return noStoreJson({ error: "Bu kampüste aynı adlı bir topluluk zaten var." }, { status: 409 });
     }

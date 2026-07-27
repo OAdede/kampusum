@@ -1,4 +1,4 @@
-import { noStoreJson, parseJsonBody, rateLimitedJson } from "@/lib/api";
+import { noStoreJson, parseJsonBody, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
 import { updateDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -85,9 +85,11 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ connectionId: string }> },
 ) {
+  const untrusted = rejectUntrustedMutation(request);
+  if (untrusted) return untrusted;
   const viewer = await requireCampusViewer();
   if (!viewer) return noStoreJson({ error: "Aktif bir kampüs hesabı gerekli." }, { status: 403 });
   const connectionId = entityIdSchema.safeParse((await params).connectionId);
@@ -114,18 +116,26 @@ export async function DELETE(
         universityId: viewer.university.id,
         OR: [{ requesterId: viewer.id }, { recipientId: viewer.id }],
       },
-      select: { id: true, requesterId: true, status: true, conversation: { select: { id: true } } },
+      select: { id: true, requesterId: true, recipientId: true, status: true, conversation: { select: { id: true } } },
     });
     if (!connection) return noStoreJson({ error: "Bağlantı bulunamadı." }, { status: 404 });
     if (connection.status === "PENDING" && connection.requesterId !== viewer.id) {
       return noStoreJson({ error: "Gelen isteği kabul edebilir veya reddedebilirsin." }, { status: 403 });
     }
+    // Only the two participants hold these rows; scope every cleanup to that
+    // pair so a shared href/dedupe key can never delete a third party's rows.
+    const participantIds = [connection.requesterId, connection.recipientId];
     await prisma.$transaction(async (tx) => {
       if (connection.conversation) {
-        await tx.notification.deleteMany({ where: { href: `/mesajlar/${connection.conversation.id}` } });
+        await tx.notification.deleteMany({
+          where: { userId: { in: participantIds }, href: `/mesajlar/${connection.conversation.id}` },
+        });
       }
       await tx.notification.deleteMany({
-        where: { OR: [{ dedupeKey: `connection-request:${connection.id}` }, { dedupeKey: `connection-accepted:${connection.id}` }] },
+        where: {
+          userId: { in: participantIds },
+          OR: [{ dedupeKey: `connection-request:${connection.id}` }, { dedupeKey: `connection-accepted:${connection.id}` }],
+        },
       });
       await tx.connection.delete({ where: { id: connection.id } });
     });

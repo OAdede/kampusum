@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { isTurkishAcademicEmail, normalizeAcademicEmail } from "@/lib/academic-email-core";
+import { DEMO_STUDENT_ACCOUNT_IDS } from "@/lib/demo-students";
 
 const httpUrlSchema = z
   .string()
@@ -35,6 +36,13 @@ export const entityIdSchema = z
 
 export const adminStudentPreviewSchema = z
   .object({ universityId: entityIdSchema })
+  .strict();
+
+export const demoStudentLoginSchema = z
+  .object({
+    accountId: z.enum(DEMO_STUDENT_ACCOUNT_IDS),
+    password: z.string().min(12, "Tanıtım parolası en az 12 karakter olmalı.").max(128),
+  })
   .strict();
 
 export const resourceInputSchema = z

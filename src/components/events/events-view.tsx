@@ -33,7 +33,11 @@ export function EventsView({ events, initialRsvpIds }: EventsViewProps) {
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap gap-2 rounded-[18px] border border-[#dfe5ef] bg-white p-2" aria-label="Etkinlik kapsamı">
+      {/* Both filter rows started with a button labelled "Tümü"; each axis now
+          carries a visible name, and the wrappers are real groups rather than a
+          bare div with an aria-label that assistive tech ignores. */}
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[18px] border border-[#dfe5ef] bg-white p-2" role="group" aria-label="Etkinlik kapsamı">
+        <span className="self-center font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-[#7b879c]">Kapsam</span>
         {([
           { value: "ALL", label: "Tümü" },
           { value: "LOCAL", label: "Kampüsüm" },
@@ -42,9 +46,10 @@ export function EventsView({ events, initialRsvpIds }: EventsViewProps) {
           <Button key={option.value} variant={scopeFilter === option.value ? "default" : "ghost"} size="sm" onClick={() => setScopeFilter(option.value)} aria-pressed={scopeFilter === option.value} className="h-9 rounded-xl px-3.5 text-[11px] font-extrabold">{option.label}</Button>
         ))}
       </div>
-      <div className="mb-5 flex flex-wrap gap-2">
+      <div className="mb-5 flex flex-wrap items-center gap-2" role="group" aria-label="Etkinlik türü">
+        <span className="self-center font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-[#7b879c]">Tür</span>
         {filters.map((item) => (
-          <Button key={item} variant={filter === item ? "default" : "outline"} size="sm" onClick={() => setFilter(item)} className="h-9 rounded-xl px-3.5 text-[11px] font-extrabold">{item}</Button>
+          <Button key={item} variant={filter === item ? "default" : "outline"} size="sm" onClick={() => setFilter(item)} aria-pressed={filter === item} className="h-9 rounded-xl px-3.5 text-[11px] font-extrabold">{item}</Button>
         ))}
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

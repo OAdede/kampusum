@@ -1,20 +1,12 @@
 import "server-only";
 
+import { initials } from "@/lib/campus-format-core";
 import { demoViewer } from "@/lib/mock-data";
 import { getDemoState } from "@/lib/demo-store";
 import type { CampusPerson, CampusPersonProfile } from "@/lib/people-types";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { getCampusExperienceViewer } from "@/lib/viewer";
 import { connectionPairKey } from "@/lib/social-core";
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toLocaleUpperCase("tr-TR"))
-    .join("");
-}
 
 function normalize(value: string): string {
   return value.trim().toLocaleLowerCase("tr-TR");

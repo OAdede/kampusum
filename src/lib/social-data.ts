@@ -1,6 +1,7 @@
 import "server-only";
 
 import { demoCampusPeople } from "@/lib/campus-people";
+import { initials } from "@/lib/campus-format-core";
 import { getDemoState } from "@/lib/demo-store";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { messagePreview } from "@/lib/social-core";
@@ -22,15 +23,6 @@ const personSelect = {
   headline: true,
   department: true,
 } as const;
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toLocaleUpperCase("tr-TR"))
-    .join("");
-}
 
 function toSocialPerson(person: {
   id: string;
@@ -197,7 +189,7 @@ export async function getMessageHub(selectedConversationId?: string): Promise<Me
   }
 
   const prisma = getPrisma();
-  const [rows, blocks] = await Promise.all([
+  const [rows, blocks, activeMessageRows] = await Promise.all([
     prisma.conversation.findMany({
       where: {
         universityId: viewer.university.id,
@@ -231,6 +223,29 @@ export async function getMessageHub(selectedConversationId?: string): Promise<Me
       where: { OR: [{ blockerId: viewer.id }, { blockedId: viewer.id }] },
       select: { blockerId: true, blockedId: true },
     }),
+    // The active thread is keyed by the entry-time param, so load it in parallel
+    // with the conversation list. Authorization is enforced at the DB level here
+    // (participant of an ACCEPTED connection, both accounts active, same campus)
+    // and again by the activeConversation visibility/block gate below.
+    selectedConversationId
+      ? prisma.directMessage.findMany({
+          where: {
+            conversationId: selectedConversationId,
+            conversation: {
+              universityId: viewer.university.id,
+              connection: {
+                status: "ACCEPTED",
+                OR: [{ requesterId: viewer.id }, { recipientId: viewer.id }],
+                requester: { accountStatus: "ACTIVE" },
+                recipient: { accountStatus: "ACTIVE" },
+              },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 100,
+          select: { id: true, senderId: true, body: true, status: true, readAt: true, deletedAt: true, createdAt: true },
+        })
+      : Promise.resolve([]),
   ]);
   const hiddenIds = new Set(blocks.map((block) => block.blockerId === viewer.id ? block.blockedId : block.blockerId));
   const visibleRows = rows.filter((row) => {
@@ -238,19 +253,22 @@ export async function getMessageHub(selectedConversationId?: string): Promise<Me
     return !hiddenIds.has(other.id);
   });
   const conversationIds = visibleRows.map((row) => row.id);
-  const unreadRows = conversationIds.length
-    ? await prisma.directMessage.findMany({
+  // Per-conversation unread badges via a bounded SQL aggregate instead of
+  // loading every unread message row into memory and counting in JS.
+  const unreadGroups = conversationIds.length
+    ? await prisma.directMessage.groupBy({
+        by: ["conversationId"],
         where: {
           conversationId: { in: conversationIds },
           OR: [{ senderId: null }, { senderId: { not: viewer.id } }],
           readAt: null,
           status: "ACTIVE",
         },
-        select: { conversationId: true },
+        _count: { _all: true },
       })
     : [];
   const unreadCounts = new Map<string, number>();
-  for (const message of unreadRows) unreadCounts.set(message.conversationId, (unreadCounts.get(message.conversationId) || 0) + 1);
+  for (const group of unreadGroups) unreadCounts.set(group.conversationId, group._count._all);
 
   const conversations: ConversationSummary[] = visibleRows.map((row) => {
     const other = row.connection.requesterId === viewer.id ? row.connection.recipient : row.connection.requester;
@@ -264,22 +282,16 @@ export async function getMessageHub(selectedConversationId?: string): Promise<Me
     };
   });
   const activeConversation = conversations.find((item) => item.id === selectedConversationId) || null;
-  const messageRows = activeConversation
-    ? await prisma.directMessage.findMany({
-        where: { conversationId: activeConversation.id },
-        orderBy: { createdAt: "desc" },
-        take: 100,
-        select: { id: true, senderId: true, body: true, status: true, readAt: true, deletedAt: true, createdAt: true },
-      })
+  const messages: DirectMessageItem[] = activeConversation
+    ? activeMessageRows.reverse().map((message) => ({
+        id: message.id,
+        senderId: message.senderId || "deleted-user",
+        body: message.status === "ACTIVE" && !message.deletedAt ? message.body : "",
+        createdAt: message.createdAt.toISOString(),
+        read: Boolean(message.readAt),
+        deleted: message.status !== "ACTIVE" || Boolean(message.deletedAt),
+      }))
     : [];
-  const messages: DirectMessageItem[] = messageRows.reverse().map((message) => ({
-    id: message.id,
-    senderId: message.senderId || "deleted-user",
-    body: message.status === "ACTIVE" && !message.deletedAt ? message.body : "",
-    createdAt: message.createdAt.toISOString(),
-    read: Boolean(message.readAt),
-    deleted: message.status !== "ACTIVE" || Boolean(message.deletedAt),
-  }));
 
   return { conversations, activeConversation, messages, viewerId: viewer.id };
 }

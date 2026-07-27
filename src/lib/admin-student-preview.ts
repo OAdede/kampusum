@@ -41,6 +41,7 @@ function createPreviewViewer(
     suspensionReason: null,
     onboardingCompleted: true,
     linkedInConnected: false,
+    isDemoStudent: false,
     adminPreview: {
       actorId: actor.id,
       actorName: actor.name,

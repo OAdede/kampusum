@@ -1,10 +1,12 @@
 import "server-only";
 
 import { cache } from "react";
-import { auth, isDemoModeEnabled, isLinkedInConfigured } from "@/auth";
+import { auth, isAuthSessionConfigured, isDemoModeEnabled } from "@/auth";
 import { resolveAdminStudentPreview } from "@/lib/admin-student-preview";
+import { initials } from "@/lib/campus-format-core";
 import { getDemoState } from "@/lib/demo-store";
 import { getE2ETestUserId } from "@/lib/e2e-test-auth";
+import { isDemoStudentEmail } from "@/lib/demo-students";
 import type { Viewer } from "@/lib/mock-data";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 
@@ -14,15 +16,6 @@ export type OnboardedViewer = Viewer & {
 };
 
 export type CampusViewer = OnboardedViewer;
-
-function initials(name: string): string {
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toLocaleUpperCase("tr-TR"))
-    .join("");
-}
 
 type ViewerIdentity = {
   name?: string | null;
@@ -57,6 +50,11 @@ async function loadDatabaseViewer(
           accountStatus: true,
           suspensionReason: true,
           onboardingCompletedAt: true,
+          accounts: {
+            where: { provider: "linkedin" },
+            select: { id: true },
+            take: 1,
+          },
           university: {
             select: {
               id: true,
@@ -71,10 +69,12 @@ async function loadDatabaseViewer(
   if (requireStoredUser && !storedUser) return null;
 
   const name = identity.name || storedUser?.name || "Kampüsüm kullanıcısı";
+  const email = identity.email || storedUser?.email || "";
+  const isDemoStudent = isDemoStudentEmail(email);
   return {
     id: userId,
     name,
-    email: identity.email || storedUser?.email || "",
+    email,
     academicEmail: storedUser?.academicEmail || "",
     academicEmailVerifiedAt: storedUser?.academicEmailVerifiedAt?.toISOString() || null,
     image: identity.image ?? storedUser?.image ?? null,
@@ -95,7 +95,8 @@ async function loadDatabaseViewer(
     accountStatus: storedUser?.accountStatus || "ACTIVE",
     suspensionReason: storedUser?.suspensionReason || null,
     onboardingCompleted: Boolean(storedUser?.onboardingCompletedAt && storedUser.university),
-    linkedInConnected: true,
+    linkedInConnected: !isDemoStudent && Boolean(storedUser?.accounts.length),
+    isDemoStudent,
     university: storedUser?.university || null,
   };
 }
@@ -104,7 +105,7 @@ async function loadCurrentViewer(): Promise<Viewer | null> {
   const e2eUserId = await getE2ETestUserId();
   if (e2eUserId) return loadDatabaseViewer(e2eUserId, {}, true);
 
-  if (isLinkedInConfigured()) {
+  if (isAuthSessionConfigured()) {
     const session = await auth();
     if (session?.user?.id) {
       return loadDatabaseViewer(

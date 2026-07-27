@@ -1,6 +1,7 @@
 import { noStoreJson, parseJsonBody, rateLimitedJson, rejectUntrustedMutation } from "@/lib/api";
 import { requireCampusAdminViewer } from "@/lib/access-control";
 import { assertSafeEventSourceUrl } from "@/lib/event-ingestion-core";
+import { logServerEvent } from "@/lib/observability";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { entityIdSchema, eventSourceInputSchema } from "@/lib/validators";
@@ -9,6 +10,8 @@ export async function GET(request: Request) {
   const viewer = await requireCampusAdminViewer();
   if (!viewer) return noStoreJson({ error: "Yönetici yetkisi gerekli." }, { status: 403 });
   if (!hasDatabaseConfig() || viewer.id === "demo-student") return noStoreJson({ error: "Canlı veritabanı gerekli." }, { status: 503 });
+  const rateLimit = await checkRateLimit(`${viewer.id}:moderation:event-sources:read`, 60, 60_000);
+  if (!rateLimit.allowed) return rateLimitedJson(rateLimit.retryAfter);
   const requestedUniversityId = new URL(request.url).searchParams.get("universite");
   const universityId = requestedUniversityId
     ? entityIdSchema.safeParse(requestedUniversityId)
@@ -75,7 +78,21 @@ export async function POST(request: Request) {
       data: { ...source, universityName: university.name },
     }, { status: 201 });
   } catch (error) {
-    if (error instanceof Error && error.message.includes("Event source")) return noStoreJson({ error: error.message }, { status: 400 });
+    // assertSafeEventSourceUrl and the pinned fetch raise messages that describe
+    // internal network state (ECONNREFUSED/EHOSTUNREACH, private-range hits,
+    // upstream HTTP codes). Echoing them would turn this admin form into an SSRF
+    // oracle for the deployment's private network, so the detail is logged
+    // server-side and the caller gets one fixed reason.
+    if (error instanceof Error && error.message.includes("Event source")) {
+      logServerEvent("warn", "event_source.rejected", {
+        userId: viewer.id,
+        universityId: parsed.data.universityId,
+      }, error);
+      return noStoreJson(
+        { error: "Bu adres etkinlik kaynağı olarak kullanılamıyor. Herkese açık bir HTTPS RSS/ICS bağlantısı gir." },
+        { status: 400 },
+      );
+    }
     console.error("Event source create failed", error);
     return noStoreJson({ error: "Etkinlik kaynağı kaydedilemedi." }, { status: 500 });
   }

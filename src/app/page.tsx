@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { ArrowRight, BookOpenText, CalendarDays, CheckCircle2, UsersRound } from "lucide-react";
+import { BookOpenText, CalendarDays, CheckCircle2, UsersRound } from "lucide-react";
 import { isDemoModeEnabled, isLinkedInConfigured } from "@/auth";
 import { BrandMark } from "@/components/brand-mark";
 import { LoginButton } from "@/components/auth/login-button";
@@ -16,11 +15,8 @@ export default function HomePage() {
 
   return (
     <main className="min-h-dvh overflow-hidden bg-[#f5f7fb]">
-      <nav className="mx-auto flex max-w-[1180px] items-center justify-between px-5 py-5 sm:px-8">
-        <BrandMark />
-        <Link href="/giris" className="text-sm font-bold text-[#2457d6] hover:underline hover:underline-offset-4">
-          Öğrenci girişi
-        </Link>
+      <nav className="mx-auto flex max-w-[1180px] items-center px-5 py-5 sm:px-8">
+        <BrandMark href="/" />
       </nav>
 
       <section className="mx-auto grid min-h-[calc(100dvh-88px)] max-w-[1180px] items-center gap-12 px-5 pb-16 pt-8 sm:px-8 lg:grid-cols-[1.02fr_.98fr] lg:gap-20 lg:py-14">
@@ -88,10 +84,10 @@ export default function HomePage() {
               ))}
             </div>
 
-            <Link href="/dashboard" className="mt-2 flex items-center justify-between rounded-2xl bg-[#13213c] px-4 py-4 text-sm font-bold text-white transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#83a6ff]/45">
-              Tüm güne bak
-              <ArrowRight className="size-4" />
-            </Link>
+            <div className="mt-2 flex items-center justify-between rounded-2xl bg-[#13213c] px-4 py-4 text-sm font-bold text-white">
+              Örnek günlük görünüm
+              <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-white/55">Önizleme</span>
+            </div>
           </div>
 
           <div className="absolute bottom-1 -left-1 max-w-[240px] rotate-[-2deg] rounded-2xl border border-[#ead891] bg-[#fff1c9] p-4 shadow-lg sm:-left-8">

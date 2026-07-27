@@ -86,6 +86,7 @@ export function AdminCampusFeedSelector({
             Akışı göster
           </Button>
           <Button
+            nativeButton={false}
             render={<Link href={managementHref} />}
             variant="outline"
             size="sm"
@@ -116,7 +117,13 @@ export function AdminCampusFeedEmpty() {
   );
 }
 
-export function AdminCampusFeedList({ preview }: { preview: AdminCampusFeedPreview }) {
+export function AdminCampusFeedList({
+  preview,
+  actionPath = "/yonetim/akis",
+}: {
+  preview: AdminCampusFeedPreview;
+  actionPath?: "/akis" | "/yonetim/akis";
+}) {
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
       <section className="min-w-0 space-y-4" aria-label={`${preview.university.name} kampüs akışı`}>
@@ -214,9 +221,10 @@ export function AdminCampusFeedList({ preview }: { preview: AdminCampusFeedPrevi
 
         {preview.nextCursor && (
           <Button
+            nativeButton={false}
             render={
               <Link
-                href={`/yonetim/akis?universite=${encodeURIComponent(preview.university.id)}&imlec=${encodeURIComponent(preview.nextCursor)}`}
+                href={`${actionPath}?universite=${encodeURIComponent(preview.university.id)}&imlec=${encodeURIComponent(preview.nextCursor)}`}
               />
             }
             variant="outline"

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { localDateTimeToIso } from "@/lib/local-date-time";
+import { useConsumedOpenFlag } from "@/hooks/use-consumed-open-flag";
 
 const categories = ["Akademik", "Kariyer", "Teknoloji", "Sosyal", "Spor", "Sanat", "Gönüllülük"];
 
@@ -18,6 +19,7 @@ export function CreateEventDialog({ initialOpen = false }: { initialOpen?: boole
   const router = useRouter();
   const isAdminPreview = useAdminPreview();
   const [open, setOpen] = useState(initialOpen && !isAdminPreview);
+  useConsumedOpenFlag("yeni", initialOpen);
   const [saving, setSaving] = useState(false);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {

@@ -97,7 +97,7 @@ export function OnboardingForm({ viewer, universities }: OnboardingFormProps) {
     <main className="min-h-dvh bg-[#f5f7fb] px-4 py-5 sm:px-6 sm:py-8">
       <div className="mx-auto max-w-[1120px]">
         <div className="flex items-center justify-between">
-          <BrandMark />
+          <BrandMark href="/" />
           <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#7b879c]">
             Kurulum {step}/2
           </span>
@@ -143,15 +143,14 @@ export function OnboardingForm({ viewer, universities }: OnboardingFormProps) {
                   <Input value={query} onChange={(event) => setQuery(event.target.value)} autoFocus placeholder="Üniversite veya şehir ara" className="h-12 rounded-xl bg-[#f8f9fc] pl-10" />
                 </div>
 
-                <div className="mt-3 max-h-[330px] space-y-2 overflow-y-auto pr-1" role="listbox" aria-label="Üniversiteler">
+                <div className="mt-3 max-h-[330px] space-y-2 overflow-y-auto pr-1" role="group" aria-label="Üniversiteni seç">
                   {shownUniversities.map((university) => {
                     const selected = university.externalId === universityExternalId;
                     return (
                       <button
                         key={university.externalId}
                         type="button"
-                        role="option"
-                        aria-selected={selected}
+                        aria-pressed={selected}
                         onClick={() => setUniversityExternalId(university.externalId)}
                         className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#83a6ff]/35 ${selected ? "border-[#2457d6] bg-[#edf3ff]" : "border-[#e4e9f1] hover:border-[#b9c9e7] hover:bg-[#f8faff]"}`}
                       >

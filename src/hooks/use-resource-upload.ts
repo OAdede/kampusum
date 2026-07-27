@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface UploadedFile {
   storedObjectId?: string;
@@ -20,6 +20,13 @@ interface UploadResponse {
 export function useResourceUpload() {
   const [isUploading, setIsUploading] = useState(false);
   const [progress, setProgress] = useState(0);
+  // The progress bar resets on a short delay after the request settles; clear it
+  // on unmount so navigating away mid-upload cannot set state on a dead component.
+  const resetTimerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => {
+    if (resetTimerRef.current) window.clearTimeout(resetTimerRef.current);
+  }, []);
 
   const upload = useCallback(async (
     file: File,
@@ -49,7 +56,8 @@ export function useResourceUpload() {
       return payload.data;
     } finally {
       setIsUploading(false);
-      window.setTimeout(() => setProgress(0), 500);
+      if (resetTimerRef.current) window.clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = window.setTimeout(() => setProgress(0), 500);
     }
   }, []);
 

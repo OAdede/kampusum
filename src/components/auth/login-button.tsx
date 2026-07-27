@@ -2,8 +2,9 @@
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, LoaderCircle } from "lucide-react";
+import { ArrowRight, FlaskConical, LoaderCircle } from "lucide-react";
 import { signIn } from "next-auth/react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 interface LoginButtonProps {
@@ -19,11 +20,15 @@ export function LoginButton({ linkedInReady, demoReady, className }: LoginButton
   const handleLogin = () => {
     startTransition(() => {
       if (linkedInReady) {
-        void signIn("linkedin", { redirectTo: "/dashboard" });
+        signIn("linkedin", { redirectTo: "/dashboard" }).catch(() => {
+          toast.error("LinkedIn girişi başlatılamadı. Lütfen yeniden dene.");
+        });
         return;
       }
 
-      if (demoReady) router.push("/dashboard?demo=1");
+      // The demo viewer is resolved server-side from ALLOW_DEMO_MODE, so no
+      // query flag is needed (nothing ever read ?demo=1).
+      if (demoReady) router.push("/dashboard");
     });
   };
 
@@ -32,14 +37,18 @@ export function LoginButton({ linkedInReady, demoReady, className }: LoginButton
       size="lg"
       onClick={handleLogin}
       disabled={pending || (!linkedInReady && !demoReady)}
-      className={`h-13 rounded-2xl bg-[#0a66c2] px-5 text-[14px] font-bold text-white shadow-[0_12px_28px_rgba(10,102,194,.22)] hover:bg-[#07559f] ${className || ""}`}
+      className={`h-13 min-w-0 rounded-2xl bg-[#0a66c2] px-4 text-[14px] font-bold text-white shadow-[0_12px_28px_rgba(10,102,194,.22)] hover:bg-[#07559f] sm:px-5 ${className || ""}`}
     >
       {pending ? (
         <LoaderCircle className="size-4 animate-spin" />
+      ) : demoReady && !linkedInReady ? (
+        <FlaskConical className="size-4" aria-hidden="true" />
       ) : (
         <span className="grid size-5 place-items-center rounded bg-white font-sans text-[13px] font-black leading-none text-[#0a66c2]">in</span>
       )}
-      {demoReady && !linkedInReady ? "Demo kampüse gir" : "LinkedIn ile giriş yap"}
+      <span className="min-w-0 truncate">
+        {demoReady && !linkedInReady ? "Tanıtım kampüsüne gir" : "LinkedIn ile giriş yap"}
+      </span>
       {!pending && <ArrowRight className="ml-1 size-4" />}
     </Button>
   );

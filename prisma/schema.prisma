@@ -299,6 +299,8 @@ model User {
 
   @@unique([universityId, studentNo])
   @@index([universityId])
+  @@index([universityId, accountStatus, name])
+  @@index([universityId, accountStatus, suspendedAt])
   @@map("users")
 }
 
@@ -433,7 +435,9 @@ model Post {
 
   @@index([authorId, createdAt])
   @@index([universityId, createdAt])
+  @@index([universityId, status, createdAt])
   @@index([scope, createdAt])
+  @@index([scope, status, createdAt])
   @@index([createdAt])
   @@map("posts")
 }
@@ -516,7 +520,9 @@ model Resource {
 
   @@index([ownerId, createdAt])
   @@index([universityId, createdAt])
+  @@index([universityId, status, createdAt])
   @@index([scope, createdAt])
+  @@index([scope, status, createdAt])
   @@index([courseCode])
   @@map("resources")
 }
@@ -545,6 +551,7 @@ model StoredObject {
   @@index([ownerId, status])
   @@index([universityId, status])
   @@index([status, revokedAt])
+  @@index([status, createdAt])
   @@map("stored_objects")
 }
 
@@ -557,6 +564,7 @@ model Bookmark {
   resource Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
 
   @@id([userId, resourceId])
+  @@index([resourceId])
   @@map("bookmarks")
 }
 
@@ -613,6 +621,7 @@ model EventRsvp {
   event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@id([userId, eventId])
+  @@index([eventId])
   @@map("event_rsvps")
 }
 
@@ -651,6 +660,7 @@ model CommunityMember {
   community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
 
   @@id([userId, communityId])
+  @@index([communityId])
   @@map("community_members")
 }
 

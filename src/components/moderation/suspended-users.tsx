@@ -26,7 +26,7 @@ export function SuspendedUsers({ initialUsers }: { initialUsers: SuspendedCampus
     if (!selected) return;
     setSaving(true);
     try {
-      const response = await fetch(`/api/moderation/users/${selected.id}`, {
+      const response = await fetch(`/api/moderation/users/${encodeURIComponent(selected.id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "RESTORE", notes }),

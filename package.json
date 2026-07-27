@@ -19,6 +19,8 @@
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
+    "db:demo-students": "tsx scripts/seed-demo-students.ts",
+    "demo:hash-password": "tsx scripts/hash-demo-password.ts",
     "db:studio": "prisma studio",
     "db:push": "node -e \"console.error('Use db:migrate instead of db push.'); process.exit(1)\""
   },

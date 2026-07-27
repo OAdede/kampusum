@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Bookmark, CheckCircle2, Heart, LoaderCircle, MessageCircle, MoreHorizontal, Pencil, Send, Trash2, UserX } from "lucide-react";
@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { usePersistentSet } from "@/hooks/use-persistent-set";
+import { copyTextToClipboard } from "@/lib/clipboard";
 import { ReportButton } from "@/components/moderation/report-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,7 +47,7 @@ interface FeedPostCardProps {
   imagePriority?: boolean;
 }
 
-export function FeedPostCard({ post, compact = false, initialLikedPostIds = [], initialSavedPostIds = [], imagePriority = false }: FeedPostCardProps) {
+export const FeedPostCard = memo(function FeedPostCard({ post, compact = false, initialLikedPostIds = [], initialSavedPostIds = [], imagePriority = false }: FeedPostCardProps) {
   const isAdminPreview = useAdminPreview();
   const { items: saved, toggle: toggleSaved } = usePersistentSet("kampusum-saved-posts", initialSavedPostIds);
   const { items: liked, toggle: toggleLiked } = usePersistentSet("kampusum-liked-posts", initialLikedPostIds);
@@ -68,6 +69,7 @@ export function FeedPostCard({ post, compact = false, initialLikedPostIds = [], 
   const isLiked = liked.has(post.id);
   const isSaved = saved.has(post.id);
   const authorHref = post.authorId ? (post.canManage ? "/profil" : `/ogrenciler/${encodeURIComponent(post.authorId)}`) : null;
+  const hasPostMenuActions = !isAdminPreview && (post.canManage || Boolean(post.authorId));
 
   const loadReplies = async (force = false) => {
     if (repliesLoaded && !force) return;
@@ -134,19 +136,11 @@ export function FeedPostCard({ post, compact = false, initialLikedPostIds = [], 
 
   const share = async () => {
     const url = `${window.location.origin}/akis#${post.id}`;
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      const textarea = document.createElement("textarea");
-      textarea.value = url;
-      textarea.style.position = "fixed";
-      textarea.style.opacity = "0";
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand("copy");
-      textarea.remove();
+    if (await copyTextToClipboard(url)) {
+      toast.success("Gönderi bağlantısı kopyalandı");
+      return;
     }
-    toast.success("Gönderi bağlantısı kopyalandı");
+    toast.error("Bağlantı kopyalanamadı. Adres çubuğundan elle kopyalayabilirsin.");
   };
 
   const sendReply = async () => {
@@ -271,12 +265,17 @@ export function FeedPostCard({ post, compact = false, initialLikedPostIds = [], 
           <p className="mt-0.5 truncate text-[10px] font-semibold text-[#7b879c]">{post.role} · {post.time}</p>
         </div>
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="-mr-2 size-8 rounded-lg text-[#8490a5]" />}>
+          {/* On >=sm the only always-present item ("Bağlantıyı kopyala") is
+              hidden because the action bar already shows a Paylaş button, so the
+              trigger itself has to disappear when no management action applies —
+              otherwise the menu opens empty. */}
+          <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className={`-mr-2 size-8 rounded-lg text-[#8490a5] ${hasPostMenuActions ? "" : "sm:hidden"}`} />}>
             <MoreHorizontal className="size-4" /><span className="sr-only">Gönderi menüsü</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-44 rounded-xl">
-            {!isAdminPreview && <DropdownMenuItem onClick={() => void save()}>{isSaved ? "Kaydedilenlerden çıkar" : "Gönderiyi kaydet"}</DropdownMenuItem>}
-            <DropdownMenuItem onClick={() => void share()}>Bağlantıyı kopyala</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => void share()} className="sm:hidden">
+              Bağlantıyı kopyala
+            </DropdownMenuItem>
             {!isAdminPreview && post.canManage && <DropdownMenuItem onClick={() => setEditOpen(true)}><Pencil className="size-4" />Gönderiyi düzenle</DropdownMenuItem>}
             {!isAdminPreview && post.canManage && <DropdownMenuItem onClick={() => setConfirmAction("delete")} className="text-[#a33f37]"><Trash2 className="size-4" />Gönderiyi kaldır</DropdownMenuItem>}
             {!isAdminPreview && !post.canManage && post.authorId && <DropdownMenuItem onClick={() => setConfirmAction("block")} className="text-[#a33f37]"><UserX className="size-4" />Kullanıcıyı engelle</DropdownMenuItem>}
@@ -374,4 +373,4 @@ export function FeedPostCard({ post, compact = false, initialLikedPostIds = [], 
     </Dialog>
     </>
   );
-}
+});

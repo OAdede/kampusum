@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, BadgeCheck, Search, Sparkles, UsersRound } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -19,8 +19,11 @@ function roleLabel(role: CampusPerson["campusRole"]): string {
 
 export function PeopleDirectory({ people }: { people: CampusPerson[] }) {
   const [query, setQuery] = useState("");
+  // Keep typing responsive: the input updates immediately while the (up to 120)
+  // card grid re-filters at a lower priority against the deferred query.
+  const deferredQuery = useDeferredValue(query);
   const filtered = useMemo(() => {
-    const needle = normalize(query);
+    const needle = normalize(deferredQuery);
     if (!needle) return people;
     return people.filter((person) => normalize([
       person.name,
@@ -29,7 +32,7 @@ export function PeopleDirectory({ people }: { people: CampusPerson[] }) {
       person.department,
       ...person.skills,
     ].join(" ")).includes(needle));
-  }, [people, query]);
+  }, [people, deferredQuery]);
 
   return (
     <>

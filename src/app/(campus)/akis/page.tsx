@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   AdminCampusFeedEmpty,
   AdminCampusFeedList,
@@ -27,7 +27,9 @@ export default async function FeedPage({
 }) {
   const params = await searchParams;
   const viewer = await getCampusExperienceViewer();
-  if (!viewer) return null;
+  // The (campus) layout redirects unauthenticated visitors, but layout and page
+  // render in parallel — returning null here would paint a blank frame first.
+  if (!viewer) redirect("/giris");
 
   if (viewer.systemRole === "ADMIN") {
     const adminViewer = await requireCampusAdminViewer();
@@ -55,7 +57,7 @@ export default async function FeedPage({
           selectedUniversityId={scope.universityId}
           actionPath="/akis"
         />
-        {preview ? <AdminCampusFeedList preview={preview} /> : <AdminCampusFeedEmpty />}
+        {preview ? <AdminCampusFeedList preview={preview} actionPath="/akis" /> : <AdminCampusFeedEmpty />}
       </>
     );
   }

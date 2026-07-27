@@ -4,8 +4,8 @@ import { AdminPreviewProvider } from "@/components/admin-preview/admin-preview-c
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { Topbar } from "@/components/layout/topbar";
-import { getCampusSearchData, getNotificationData } from "@/lib/campus-data";
-import type { CampusSearchData } from "@/lib/campus-data";
+import { DemoAccountBanner } from "@/components/layout/demo-account-banner";
+import { getNotificationData } from "@/lib/campus-data";
 import { getCampusExperienceViewer, getCurrentViewer } from "@/lib/viewer";
 import { getUnreadMessageCount } from "@/lib/social-data";
 import { getAdminPreviewUniversityOptions } from "@/lib/admin-student-preview";
@@ -17,12 +17,12 @@ export default async function CampusLayout({ children }: { children: React.React
   if (!viewer) redirect("/giris");
   if (viewer.accountStatus !== "ACTIVE") redirect("/hesap-kisitli");
   if (!viewer.onboardingCompleted || !viewer.university) redirect("/baslangic");
-  const emptySearchData: CampusSearchData = { people: [], resources: [], events: [], communities: [] };
   const isAdmin = viewer.systemRole === "ADMIN";
   const isAdminPreview = Boolean(viewer.adminPreview);
-  const [searchData, notificationData, unreadMessageCount, previewUniversities] = await Promise.all([
-    isAdmin ? Promise.resolve(emptySearchData) : getCampusSearchData(),
-    isAdminPreview ? Promise.resolve({ items: [], unreadCount: 0 }) : getNotificationData(),
+  const [notificationData, unreadMessageCount, previewUniversities] = await Promise.all([
+    isAdmin || isAdminPreview
+      ? Promise.resolve({ items: [], unreadCount: 0 })
+      : getNotificationData(),
     isAdmin || isAdminPreview ? Promise.resolve(0) : getUnreadMessageCount(viewer),
     isAdminPreview && actor ? getAdminPreviewUniversityOptions(actor) : Promise.resolve([]),
   ]);
@@ -50,7 +50,17 @@ export default async function CampusLayout({ children }: { children: React.React
               <Topbar
                 viewer={viewer}
                 dateLabel={dateLabel}
-                searchData={searchData}
+                notificationData={notificationData}
+                unreadMessageCount={unreadMessageCount}
+                embedded
+              />
+            </div>
+          ) : viewer.isDemoStudent ? (
+            <div className="sticky top-0 z-50">
+              <DemoAccountBanner universityName={viewer.university.name} />
+              <Topbar
+                viewer={viewer}
+                dateLabel={dateLabel}
                 notificationData={notificationData}
                 unreadMessageCount={unreadMessageCount}
                 embedded
@@ -60,7 +70,6 @@ export default async function CampusLayout({ children }: { children: React.React
             <Topbar
               viewer={viewer}
               dateLabel={dateLabel}
-              searchData={searchData}
               notificationData={notificationData}
               unreadMessageCount={unreadMessageCount}
             />
@@ -69,7 +78,10 @@ export default async function CampusLayout({ children }: { children: React.React
             {children}
           </main>
         </div>
-        <MobileNav systemRole={viewer.systemRole} />
+        <MobileNav
+          systemRole={viewer.systemRole}
+          unreadMessageCount={unreadMessageCount}
+        />
       </div>
     </AdminPreviewProvider>
   );

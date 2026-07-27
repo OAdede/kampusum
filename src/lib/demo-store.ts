@@ -91,7 +91,13 @@ export async function getDemoState(): Promise<DemoState> {
     return normalizeState(
       JSON.parse(await readFile(stateFile, "utf8")) as Partial<DemoState>,
     );
-  } catch {
+  } catch (error) {
+    // Only a missing file means "no state yet". Any other failure (permissions,
+    // I/O, a half-written file) must not overwrite what is on disk.
+    const code = typeof error === "object" && error !== null && "code" in error
+      ? (error as { code?: unknown }).code
+      : undefined;
+    if (code !== "ENOENT") throw error;
     const state = initialState();
     await writeFile(stateFile, JSON.stringify(state, null, 2), "utf8");
     return state;

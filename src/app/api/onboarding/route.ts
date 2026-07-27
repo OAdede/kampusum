@@ -9,6 +9,8 @@ import { universityDetails } from "@/lib/universities";
 import { onboardingInputSchema } from "@/lib/validators";
 import { requireApiViewer } from "@/lib/viewer";
 
+class OnboardingAlreadyCompletedError extends Error {}
+
 export async function POST(request: Request) {
   const viewer = await requireApiViewer();
   if (!viewer) return noStoreJson({ error: "Oturum gerekli." }, { status: 401 });
@@ -34,8 +36,15 @@ export async function POST(request: Request) {
     const result = await getPrisma().$transaction(async (tx) => {
       const existingUser = await tx.user.findUnique({
         where: { id: viewer.id },
-        select: { onboardingCompletedAt: true },
+        select: { onboardingCompletedAt: true, universityId: true },
       });
+      // Onboarding is first-login only; /baslangic already redirects a finished
+      // account away. Enforcing it here too stops a direct POST from silently
+      // moving an account (and its content) to another campus, which would put
+      // the account outside the moderation scope its reports were filed under.
+      if (existingUser?.onboardingCompletedAt && existingUser.universityId) {
+        throw new OnboardingAlreadyCompletedError();
+      }
       const campus = await tx.university.upsert({
         where: { externalId: university.externalId },
         create: university,
@@ -139,6 +148,12 @@ export async function POST(request: Request) {
 
     return noStoreJson({ success: true, data: result });
   } catch (error) {
+    if (error instanceof OnboardingAlreadyCompletedError) {
+      return noStoreJson(
+        { error: "Kampüs profilin zaten tamamlanmış. Üniversite değişikliği için destek ekibine yaz." },
+        { status: 409 },
+      );
+    }
     console.error("Onboarding failed", error);
     return noStoreJson({ error: "Kampüs profilin oluşturulamadı. Lütfen yeniden dene." }, { status: 500 });
   }
