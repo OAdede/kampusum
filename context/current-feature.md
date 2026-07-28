@@ -109,3 +109,8 @@ Production live; 20-user synthetic pilot and release checks passing
   227-university picker. Management data filters now remain visually separate,
   and administrators can switch the active preview campus from the read-only
   student shell without leaving the page or changing their account role.
+- 2026-07-28: Added an AST-based CI contract covering every API mutation's
+  authorization and same-origin guard, extracted the existing nonce-based CSP
+  into a tested policy builder, and added optional non-blocking critical-error
+  webhook alerts with HTTPS validation, redacted payloads, and event cooldowns.
+  Lint, TypeScript, 127 tests, and the production build pass.

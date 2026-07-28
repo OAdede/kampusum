@@ -138,6 +138,7 @@ Variables bölümünde saklayın. Secret değerleri Git'e eklemeyin.
 | `R2_SECRET_ACCESS_KEY` | R2 S3 gizli anahtarı | Dosya yükleme için |
 | `R2_BUCKET_NAME` | Özel R2 bucket adı | Dosya yükleme için |
 | `CRON_SECRET` | Cron rotalarının Bearer anahtarı | Canlı cron için |
+| `ERROR_ALERT_WEBHOOK_URL` | Kritik sunucu hataları için HTTPS webhook | Hayır |
 | `ACADEMIC_EMAIL_ENABLED` | Akademik e-posta özelliği anahtarı | Hayır |
 | `BREVO_API_KEY` | Brevo gönderim anahtarı | E-posta açıksa |
 | `EMAIL_FROM` | Brevo'da doğrulanmış gönderici | E-posta açıksa |
@@ -207,6 +208,15 @@ kullanımlıdır; veritabanında yalnızca SHA-256 özeti saklanır.
 
 `CRON_SECRET` en az 16 karakter olmalıdır. Rotalar doğru
 `Authorization: Bearer ...` başlığı olmadan çalışmaz.
+
+### Hata izleme
+
+Yapılandırılmış sunucu olayları Vercel Runtime Logs ekranına JSON olarak
+yazılır. İsteğe bağlı `ERROR_ALERT_WEBHOOK_URL` ayarlanırsa `error`
+seviyesindeki olaylar, yanıtı geciktirmeden HTTPS webhook'a da bildirilir.
+Bildirim yalnızca olay adını, ortamı ve hata türü/kodunu taşır; ham hata
+mesajı veya kullanıcı verisi göndermez. Aynı olay beş dakikalık pencerede
+tek kez bildirilir.
 
 ## Tanıtım öğrenci hesapları
 
