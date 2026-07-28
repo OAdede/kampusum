@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { assertSafeEventSourceUrl, buildEventSourceRequestUrl, eventFingerprint, isPrivateNetworkAddress, parseEventFeed } from "@/lib/event-ingestion-core";
+import { assertSafeEventSourceUrl, buildEventSourceRequestUrl, eventFingerprint, eventImportRunStaleBefore, isPrivateNetworkAddress, parseEventFeed } from "@/lib/event-ingestion-core";
 
 describe("event ingestion core", () => {
+  it("uses a bounded cutoff for orphaned import runs", () => {
+    const now = new Date("2026-07-28T12:00:00.000Z");
+    expect(eventImportRunStaleBefore(now).toISOString()).toBe("2026-07-28T11:45:00.000Z");
+    expect(eventImportRunStaleBefore(now, 1).toISOString()).toBe("2026-07-28T11:59:00.000Z");
+  });
+
   it("parses RSS event entries", () => {
     const rss = `<?xml version="1.0" encoding="UTF-8"?>
       <rss version="2.0" xmlns:ev="https://example.edu/event">

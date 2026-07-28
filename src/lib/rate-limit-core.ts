@@ -1,6 +1,7 @@
 export interface RateLimitResult {
   allowed: boolean;
   retryAfter: number;
+  unavailable?: boolean;
 }
 
 interface RateBucket {
@@ -31,4 +32,12 @@ export function checkMemoryRateLimit(
 
   current.count += 1;
   return { allowed: true, retryAfter: 0 };
+}
+
+export function unavailableRateLimitResult(retryAfter = 30): RateLimitResult {
+  return {
+    allowed: false,
+    retryAfter: Math.max(1, Math.ceil(retryAfter)),
+    unavailable: true,
+  };
 }

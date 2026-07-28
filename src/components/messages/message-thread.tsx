@@ -11,6 +11,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { isNearScrollBottom } from "@/lib/message-scroll-core";
 import type { ConversationSummary, DirectMessageItem } from "@/lib/social-types";
 
 function messageTime(value: string) {
@@ -32,12 +33,24 @@ export function MessageThread({ conversation, initialMessages, viewerId }: { con
   const [deleting, setDeleting] = useState(false);
   const [olderCursor, setOlderCursor] = useState<string | null>(initialMessages.length >= 100 ? initialMessages[0]?.id || null : null);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const messageListRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const shouldAutoScrollRef = useRef(true);
+  const didInitialScrollRef = useRef(false);
   const router = useRouter();
   const endpoint = `/api/conversations/${encodeURIComponent(conversation.id)}/messages`;
   const lastMessageId = messages.at(-1)?.id;
 
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [lastMessageId]);
+  useEffect(() => {
+    const shouldScroll = !didInitialScrollRef.current || shouldAutoScrollRef.current;
+    if (shouldScroll) {
+      endRef.current?.scrollIntoView({
+        behavior: didInitialScrollRef.current ? "smooth" : "auto",
+        block: "end",
+      });
+    }
+    didInitialScrollRef.current = true;
+  }, [lastMessageId]);
 
   useEffect(() => {
     if (isAdminPreview) return;
@@ -136,6 +149,7 @@ export function MessageThread({ conversation, initialMessages, viewerId }: { con
       const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body: cleanBody }) });
       const payload = (await response.json()) as { error?: string; data?: DirectMessageItem };
       if (!response.ok || !payload.data) throw new Error(payload.error || "Mesaj gönderilemedi.");
+      shouldAutoScrollRef.current = true;
       setMessages((items) => [...items.filter((item) => item.id !== payload.data?.id), payload.data!]);
       setBody("");
       router.refresh();
@@ -170,7 +184,15 @@ export function MessageThread({ conversation, initialMessages, viewerId }: { con
         <div className="min-w-0 flex-1"><Link href={`/ogrenciler/${encodeURIComponent(conversation.person.id)}`} className="block truncate text-sm font-extrabold text-[#24324d] hover:text-[#2457d6]">{conversation.person.name}</Link><p className="truncate text-[10px] font-semibold text-[#8792a6]">{conversation.person.department}</p></div>
         <span className="hidden items-center gap-1.5 rounded-lg bg-[#e5f6ee] px-2.5 py-1.5 text-[9px] font-extrabold text-[#257052] sm:flex"><LockKeyhole className="size-3" />Yalnızca bağlantılar</span>
       </header>
-      <div className="flex-1 overflow-y-auto bg-[#f8fafe] px-3 py-5 sm:px-6" aria-live="polite">
+      <div
+        ref={messageListRef}
+        onScroll={() => {
+          const element = messageListRef.current;
+          if (element) shouldAutoScrollRef.current = isNearScrollBottom(element);
+        }}
+        className="flex-1 overflow-y-auto bg-[#f8fafe] px-3 py-5 sm:px-6"
+        aria-live="polite"
+      >
         <div className="mx-auto max-w-3xl space-y-3">
           {olderCursor && (
             <div className="pb-2 text-center">

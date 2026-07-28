@@ -44,7 +44,6 @@ const quickLinkClassName =
 
 const campusQuickLinks = [
   { href: "/akis", label: "Kampüs akışını aç" },
-  { href: "/ogrenciler", label: "Öğrencileri keşfet" },
   { href: "/baglantilar", label: "Bağlantılarım" },
   { href: "/topluluklar", label: "Toplulukları keşfet" },
   { href: "/kaynaklar", label: "Ders kaynaklarını aç" },

@@ -24,14 +24,36 @@ export async function POST(request: Request) {
     return noStoreJson({ error: "E-posta doğrulama servisi henüz etkin değil." }, { status: 503 });
   }
 
-  const userRateLimit = await checkRateLimit(`${viewer.id}:academic-email:request`, 3, 60 * 60_000);
+  const userRateLimit = await checkRateLimit(
+    `${viewer.id}:academic-email:request`,
+    3,
+    60 * 60_000,
+    { failureMode: "deny" },
+  );
+  if (userRateLimit.unavailable) {
+    return noStoreJson(
+      { error: "Güvenli doğrulama kontrolü şu anda kullanılamıyor. Biraz sonra yeniden deneyin." },
+      { status: 503, headers: { "Retry-After": String(userRateLimit.retryAfter) } },
+    );
+  }
   if (!userRateLimit.allowed) return rateLimitedJson(userRateLimit.retryAfter);
 
   const parsed = await parseJsonBody(request, academicEmailRequestSchema);
   if (!parsed.success) return parsed.response;
   const email = parsed.data.email;
   const emailHash = sha256(email);
-  const emailRateLimit = await checkRateLimit(`academic-email:${emailHash}:request`, 5, 24 * 60 * 60_000);
+  const emailRateLimit = await checkRateLimit(
+    `academic-email:${emailHash}:request`,
+    5,
+    24 * 60 * 60_000,
+    { failureMode: "deny" },
+  );
+  if (emailRateLimit.unavailable) {
+    return noStoreJson(
+      { error: "Güvenli doğrulama kontrolü şu anda kullanılamıyor. Biraz sonra yeniden deneyin." },
+      { status: 503, headers: { "Retry-After": String(emailRateLimit.retryAfter) } },
+    );
+  }
   if (!emailRateLimit.allowed) return rateLimitedJson(emailRateLimit.retryAfter);
 
   const prisma = getPrisma();
