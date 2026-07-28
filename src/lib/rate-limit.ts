@@ -1,7 +1,8 @@
 import "server-only";
 
 import type { RateLimitResult } from "@/lib/rate-limit-core";
-import { checkMemoryRateLimit } from "@/lib/rate-limit-core";
+import { checkMemoryRateLimit, unavailableRateLimitResult } from "@/lib/rate-limit-core";
+import { logServerEvent } from "@/lib/observability";
 import { getPrisma, hasDatabaseConfig } from "@/lib/prisma";
 
 interface RateBucket {
@@ -15,6 +16,11 @@ const globalRateLimit = globalThis as unknown as {
 
 const buckets = globalRateLimit.campusRateLimits ?? new Map<string, RateBucket>();
 globalRateLimit.campusRateLimits = buckets;
+
+interface RateLimitOptions {
+  failureMode?: "memory" | "deny";
+  unavailableRetryAfter?: number;
+}
 
 // Every distinct `${subject}:${action}` key inserts a row that is only ever
 // updated afterwards, so the table grows monotonically with the user base. The
@@ -34,9 +40,20 @@ export async function checkRateLimit(
   key: string,
   limit: number,
   windowMs: number,
+  options: RateLimitOptions = {},
 ): Promise<RateLimitResult> {
+  const fallback = () => options.failureMode === "deny"
+    ? unavailableRateLimitResult(options.unavailableRetryAfter)
+    : checkMemoryRateLimit(buckets, key, limit, windowMs);
+
   if (!hasDatabaseConfig()) {
-    return checkMemoryRateLimit(buckets, key, limit, windowMs);
+    if (options.failureMode === "deny") {
+      logServerEvent("error", "rate_limit.distributed_unavailable", {
+        reason: "database_not_configured",
+        failureMode: options.failureMode,
+      });
+    }
+    return fallback();
   }
 
   try {
@@ -57,7 +74,12 @@ export async function checkRateLimit(
       RETURNING "count", "resetAt"
     `;
     const bucket = rows[0];
-    if (!bucket) return checkMemoryRateLimit(buckets, key, limit, windowMs);
+    if (!bucket) {
+      logServerEvent("error", "rate_limit.distributed_empty_result", {
+        failureMode: options.failureMode ?? "memory",
+      });
+      return fallback();
+    }
 
     return {
       allowed: bucket.count <= limit,
@@ -66,7 +88,12 @@ export async function checkRateLimit(
         : Math.max(1, Math.ceil((bucket.resetAt.getTime() - Date.now()) / 1000)),
     };
   } catch (error) {
-    console.error("Distributed rate limit failed; using instance fallback", error);
-    return checkMemoryRateLimit(buckets, key, limit, windowMs);
+    logServerEvent(
+      options.failureMode === "deny" ? "error" : "warn",
+      "rate_limit.distributed_failed",
+      { failureMode: options.failureMode ?? "memory" },
+      error,
+    );
+    return fallback();
   }
 }

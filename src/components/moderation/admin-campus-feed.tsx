@@ -230,7 +230,7 @@ export function AdminCampusFeedList({
             variant="outline"
             className="w-full rounded-xl border-[#d7deea] bg-white py-5 text-xs font-extrabold"
           >
-            Daha eski gönderileri göster
+            Daha eski gönderilere geç
             <ArrowRight className="size-4" aria-hidden="true" />
           </Button>
         )}

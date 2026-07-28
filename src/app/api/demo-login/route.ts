@@ -20,9 +20,20 @@ export async function POST(request: Request) {
 
   const fingerprint = requestFingerprint(request);
   const [ipLimit, accountLimit] = await Promise.all([
-    checkRateLimit(`demo-login:ip:${fingerprint}`, 12, LOGIN_WINDOW_MS),
-    checkRateLimit(`demo-login:ip-account:${fingerprint}:${parsed.data.accountId}`, 8, LOGIN_WINDOW_MS),
+    checkRateLimit(`demo-login:ip:${fingerprint}`, 12, LOGIN_WINDOW_MS, { failureMode: "deny" }),
+    checkRateLimit(
+      `demo-login:ip-account:${fingerprint}:${parsed.data.accountId}`,
+      8,
+      LOGIN_WINDOW_MS,
+      { failureMode: "deny" },
+    ),
   ]);
+  if (ipLimit.unavailable || accountLimit.unavailable) {
+    return noStoreJson(
+      { error: "Güvenli giriş kontrolü şu anda kullanılamıyor. Biraz sonra yeniden dene." },
+      { status: 503, headers: { "Retry-After": String(Math.max(ipLimit.retryAfter, accountLimit.retryAfter)) } },
+    );
+  }
   const blockedLimit = !ipLimit.allowed ? ipLimit : !accountLimit.allowed ? accountLimit : null;
   if (blockedLimit) return rateLimitedJson(blockedLimit.retryAfter);
 

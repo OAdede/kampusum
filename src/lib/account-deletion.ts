@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
+import { Prisma } from "@/generated/prisma/client";
 import { recordAdminAuditEvent } from "@/lib/admin-audit";
 import { getPrisma } from "@/lib/prisma";
 import { deleteR2Prefix, isR2Configured } from "@/lib/r2";
@@ -229,20 +230,38 @@ export async function processAccountDeletionJob(payload: unknown) {
         await tx.community.updateMany({ where: { createdById: request.userId }, data: { createdById: null } });
         await tx.scheduleItem.deleteMany({ where: { userId: request.userId } });
 
-        const affectedPostIds = new Set([...likedPosts, ...repliedPosts].map(({ postId }) => postId));
-        for (const postId of affectedPostIds) {
-          const [likeCount, replyCount] = await Promise.all([
-            tx.postLike.count({ where: { postId } }),
-            tx.postReply.count({ where: { postId } }),
-          ]);
-          await tx.post.updateMany({ where: { id: postId }, data: { likeCount, replyCount } });
+        const affectedPostIds = [...new Set([...likedPosts, ...repliedPosts].map(({ postId }) => postId))];
+        if (affectedPostIds.length > 0) {
+          await tx.$executeRaw(Prisma.sql`
+            UPDATE "posts" AS post
+            SET
+              "likeCount" = (
+                SELECT COUNT(*)::INTEGER
+                FROM "post_likes" AS post_like
+                WHERE post_like."postId" = post."id"
+              ),
+              "replyCount" = (
+                SELECT COUNT(*)::INTEGER
+                FROM "post_replies" AS post_reply
+                WHERE post_reply."postId" = post."id"
+              )
+            WHERE post."id" IN (${Prisma.join(affectedPostIds)})
+          `);
         }
 
-        for (const { communityId } of memberships) {
-          const memberCount = await tx.communityMember.count({ where: { communityId } });
-          await tx.community.updateMany({ where: { id: communityId }, data: { memberCount } });
+        const affectedCommunityIds = [...new Set(memberships.map(({ communityId }) => communityId))];
+        if (affectedCommunityIds.length > 0) {
+          await tx.$executeRaw(Prisma.sql`
+            UPDATE "communities" AS community
+            SET "memberCount" = (
+              SELECT COUNT(*)::INTEGER
+              FROM "community_members" AS community_member
+              WHERE community_member."communityId" = community."id"
+            )
+            WHERE community."id" IN (${Prisma.join(affectedCommunityIds)})
+          `);
         }
-      });
+      }, { maxWait: 5_000, timeout: 30_000 });
       await advanceStep(request.id, "CONTENT_CLEANUP", "FILE_CLEANUP");
       step = "FILE_CLEANUP";
     }

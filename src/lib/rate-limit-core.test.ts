@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkMemoryRateLimit } from "@/lib/rate-limit-core";
+import { checkMemoryRateLimit, unavailableRateLimitResult } from "@/lib/rate-limit-core";
 
 describe("checkMemoryRateLimit", () => {
   it("allows requests through the configured limit", () => {
@@ -31,5 +31,16 @@ describe("checkMemoryRateLimit", () => {
       allowed: true,
       retryAfter: 0,
     });
+  });
+});
+
+describe("unavailableRateLimitResult", () => {
+  it("fails closed with a bounded retry delay", () => {
+    expect(unavailableRateLimitResult()).toEqual({
+      allowed: false,
+      retryAfter: 30,
+      unavailable: true,
+    });
+    expect(unavailableRateLimitResult(0).retryAfter).toBe(1);
   });
 });

@@ -45,9 +45,10 @@ interface FeedPostCardProps {
   initialLikedPostIds?: string[];
   initialSavedPostIds?: string[];
   imagePriority?: boolean;
+  onAuthorBlocked?: (authorId: string) => void;
 }
 
-export const FeedPostCard = memo(function FeedPostCard({ post, compact = false, initialLikedPostIds = [], initialSavedPostIds = [], imagePriority = false }: FeedPostCardProps) {
+export const FeedPostCard = memo(function FeedPostCard({ post, compact = false, initialLikedPostIds = [], initialSavedPostIds = [], imagePriority = false, onAuthorBlocked }: FeedPostCardProps) {
   const isAdminPreview = useAdminPreview();
   const { items: saved, toggle: toggleSaved } = usePersistentSet("kampusum-saved-posts", initialSavedPostIds);
   const { items: liked, toggle: toggleLiked } = usePersistentSet("kampusum-liked-posts", initialLikedPostIds);
@@ -203,6 +204,7 @@ export const FeedPostCard = memo(function FeedPostCard({ post, compact = false, 
       const payload = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(payload.error || (isDelete ? "Gönderi kaldırılamadı." : "Kullanıcı engellenemedi."));
       setRemoved(true);
+      if (!isDelete && post.authorId) onAuthorBlocked?.(post.authorId);
       setConfirmAction(null);
       toast.success(isDelete ? "Gönderi kaldırıldı" : `${post.author} engellendi`);
     } catch (error) {

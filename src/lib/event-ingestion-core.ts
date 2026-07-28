@@ -222,6 +222,13 @@ export function eventFingerprint(universityId: string, event: Pick<ParsedEvent, 
   return createHash("sha256").update(source).digest("hex");
 }
 
+export function eventImportRunStaleBefore(
+  now = new Date(),
+  staleAfterMs = 15 * 60_000,
+): Date {
+  return new Date(now.getTime() - Math.max(60_000, staleAfterMs));
+}
+
 // Expand any valid IPv6 literal (compressed, full, or with a trailing dotted
 // IPv4 tail) into its eight 16-bit hextets. Returns null when the text is not a
 // well-formed IPv6 address; callers treat null conservatively as private.

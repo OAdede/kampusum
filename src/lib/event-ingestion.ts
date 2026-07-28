@@ -6,7 +6,7 @@ import type { LookupFunction } from "node:net";
 import { z } from "zod";
 
 import type { Prisma } from "@/generated/prisma/client";
-import { assertSafeEventSourceUrl, buildEventSourceRequestUrl, eventFingerprint, isPrivateNetworkAddress, parseEventFeed } from "@/lib/event-ingestion-core";
+import { assertSafeEventSourceUrl, buildEventSourceRequestUrl, eventFingerprint, eventImportRunStaleBefore, isPrivateNetworkAddress, parseEventFeed } from "@/lib/event-ingestion-core";
 import { getPrisma } from "@/lib/prisma";
 
 const eventSourceJobSchema = z.object({ sourceId: z.string().min(1).max(128) }).strict();
@@ -163,6 +163,22 @@ export async function enqueueDueEventSourceJobs(limit = 20): Promise<number> {
     });
   }
   return sources.length;
+}
+
+export async function cleanupStaleEventImportRuns(now = new Date()): Promise<number> {
+  const { count } = await getPrisma().eventImportRun.updateMany({
+    where: {
+      status: "RUNNING",
+      completedAt: null,
+      startedAt: { lt: eventImportRunStaleBefore(now) },
+    },
+    data: {
+      status: "FAILED",
+      completedAt: now,
+      errorSummary: "İçe aktarma çalışanı tamamlanmadan durdu; kayıt sonraki çalıştırmada güvenli biçimde yeniden işlenecek.",
+    },
+  });
+  return count;
 }
 
 export async function processEventSourceJob(payload: unknown) {

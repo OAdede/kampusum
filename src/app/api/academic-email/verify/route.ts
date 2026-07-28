@@ -26,7 +26,9 @@ export async function GET(request: Request) {
     `academic-email:verify:${requestFingerprint(request)}`,
     20,
     15 * 60_000,
+    { failureMode: "deny" },
   );
+  if (rateLimit.unavailable) return resultRedirect(request, "kullanilamiyor");
   if (!rateLimit.allowed) return resultRedirect(request, "cok-fazla-deneme");
 
   const tokenHash = createHash("sha256").update(token).digest("hex");

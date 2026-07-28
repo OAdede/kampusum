@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Hash, ImagePlus, Link2, LoaderCircle, MessageCircle, Send, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { FeedPostCard } from "@/components/dashboard/feed-post-card";
@@ -9,6 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useResourceUpload } from "@/hooks/use-resource-upload";
+import { removePostsByAuthor } from "@/lib/feed-state";
 import type { FeedPost, Viewer } from "@/lib/mock-data";
 import { useConsumedOpenFlag } from "@/hooks/use-consumed-open-flag";
 
@@ -55,6 +56,9 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
     () => posts.filter((post) => scopeFilter === "ALL" || (post.scope || "LOCAL") === scopeFilter),
     [posts, scopeFilter],
   );
+  const handleAuthorBlocked = useCallback((authorId: string) => {
+    setPosts((current) => removePostsByAuthor(current, authorId));
+  }, []);
 
   const publish = async () => {
     if (isAdminPreview) return;
@@ -208,7 +212,7 @@ export function FeedView({ viewer, initialPosts, initialLikedPostIds, initialSav
           ))}
         </div>
 
-        {shownPosts.map((post, index) => <FeedPostCard key={post.id} post={post} imagePriority={index === 0} initialLikedPostIds={likedPostIds} initialSavedPostIds={savedPostIds} />)}
+        {shownPosts.map((post, index) => <FeedPostCard key={post.id} post={post} imagePriority={index === 0} initialLikedPostIds={likedPostIds} initialSavedPostIds={savedPostIds} onAuthorBlocked={handleAuthorBlocked} />)}
         {nextCursor && (
           <Button type="button" variant="outline" onClick={() => void loadMore()} disabled={isLoadingMore} className="w-full rounded-xl border-[#d7deea] bg-white py-5 text-xs font-extrabold">
             {isLoadingMore && <LoaderCircle className="size-4 animate-spin" />}

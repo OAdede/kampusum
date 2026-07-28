@@ -929,6 +929,7 @@ model EventImportRun {
   source EventSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
 
   @@index([sourceId, startedAt])
+  @@index([status, startedAt])
   @@map("event_import_runs")
 }
 

@@ -114,3 +114,10 @@ Production live; 20-user synthetic pilot and release checks passing
   into a tested policy builder, and added optional non-blocking critical-error
   webhook alerts with HTTPS validation, redacted payloads, and event cooldowns.
   Lint, TypeScript, 127 tests, and the production build pass.
+- 2026-07-28: Hardened production failure paths and interaction consistency:
+  account deletion now refreshes counters with bounded set-based SQL, sensitive
+  login and academic-email throttles fail closed when the distributed limiter
+  is unavailable, blocking removes every loaded post from the author, message
+  polling respects readers browsing older messages, orphaned event import runs
+  recover automatically, and duplicate mobile navigation was removed. Prisma
+  validation, lint, TypeScript, and 133 tests pass.
